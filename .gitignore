@@ -25,3 +25,6 @@ dist-ssr
 
 src-tauri/target
 
+
+# Variables de entorno
+.env

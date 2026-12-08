@@ -1,380 +1,31 @@
-import { useState, useEffect } from "react";
-import { 
-  Zap, CircleDashed, Star, Building2, 
-  Crown, BarChart2, ChevronLeft, ChevronRight, FileText,
+import { useState, useCallback } from "react";
+import {
+  Zap, CircleDashed, Star,
+  Crown, BarChart2, ChevronRight, FileText,
   HelpCircle
 } from "lucide-react";
-import Confetti from "react-confetti";
-import { 
-  FaStar, FaBell, FaCommentDots, 
-  FaGhost, FaSkull, FaHatWizard, FaLeaf, FaTrophy, FaFire, FaPaintBrush, FaTrash
+import {
+  FaStar, FaLeaf, FaTrophy, FaFire, FaPaintBrush, FaCoins
 } from "react-icons/fa";
 import { GiTribalMask, GiEvilEyes } from "react-icons/gi";
-import { QRCodeSVG } from "qrcode.react";
-import { supabase } from "./supabase";
 import AnimatedLogo from "./AnimatedLogo";
 import SlotMachine from "./components/SlotMachine";
+import PreguntasDashboard from "./components/preguntas/PreguntasDashboard";
 import MimicaDashboard from "./components/mimica/MimicaDashboard";
 import DibujoDashboard from "./components/dibujo/DibujoDashboard";
-import BackgroundMusic from "./components/BackgroundMusic";
-import { QUESTION_CATEGORIES, Question } from "./data/questions";
+import type { ScoreRow } from "./teamgame/HostScreens";
 import "./App.css";
-
-
-
-type GameState = 'CATEGORIES' | 'QR' | 'PLAYING' | 'FINISHED';
 
 function App() {
   const [balance] = useState(1022.00);
   const [activeTab, setActiveTab] = useState('PREGUNTAS');
-  
-  // Trivia State
-  const [gameState, setGameState] = useState<GameState>('CATEGORIES');
-  const [selectedCategory, setSelectedCategory] = useState<string | null>(null);
-  const [sessionId, setSessionId] = useState<string | null>(null);
-  const [sessionPin, setSessionPin] = useState<string | null>(null);
-  const [players, setPlayers] = useState<any[]>([]);
-  const [answers, setAnswers] = useState<any[]>([]);
-  const [currentQuestionIdx, setCurrentQuestionIdx] = useState(0);
-  const [celebration, setCelebration] = useState(false);
-  const [isResettingDB, setIsResettingDB] = useState(false);
-  const [toastMessage, setToastMessage] = useState<string | null>(null);
-  const [showConfirmReset, setShowConfirmReset] = useState(false);
+  // Ranking por equipos que reporta el juego activo
+  const [scoreboard, setScoreboard] = useState<ScoreRow[]>([]);
+  const onScoreboard = useCallback((rows: ScoreRow[]) => setScoreboard(rows), []);
 
-  const showToast = (msg: string) => {
-      setToastMessage(msg);
-      setTimeout(() => setToastMessage(null), 3000);
-  };
-
-  const executeHardReset = async () => {
-        setShowConfirmReset(false);
-        setIsResettingDB(true);
-        try {
-           const del = async (table: string) => await supabase.from(table).delete().not('id', 'is', null);
-
-           await del('game_answers');
-           await del('game_players');
-           await del('game_sessions');
-           
-           await del('mimica_game_state');
-           await del('mimica_players');
-           await del('mimica_sessions');
-
-           await del('dibujo_game_state');
-           await del('dibujo_players');
-           await del('dibujo_sessions');
-           
-           showToast('¡Base de datos limpiada exitosamente!');
-           setTimeout(() => {
-               window.location.reload();
-           }, 2000);
-        } catch (e) {
-           console.error(e);
-           alert('Error al limpiar la base de datos.');
-        } finally {
-           // We keep the loader running until reload, but just in case it fails:
-           if (toastMessage !== '¡Base de datos limpiada exitosamente!') {
-              setIsResettingDB(false);
-           }
-        }
-  };
-
-  const [timeLeft, setTimeLeft] = useState(30);
-
-  useEffect(() => {
-    if (activeTab !== 'PREGUNTAS') {
-       setSessionId(null);
-       setSessionPin(null);
-       setPlayers([]);
-       setAnswers([]);
-       setGameState('CATEGORIES');
-       setTimeLeft(30);
-    }
-  }, [activeTab]);
-
-  useEffect(() => {
-    if (gameState === 'FINISHED') {
-       const audioEl = document.getElementById('ganador-audio') as HTMLAudioElement;
-       if (audioEl) {
-          audioEl.currentTime = 0;
-          audioEl.play().catch(e => console.log('Audio error:', e));
-       }
-    }
-  }, [gameState]);
-
-  useEffect(() => {
-    if (gameState === 'PLAYING' && players.length > 0) {
-      const currentAnswers = answers.filter(a => a.question_index === currentQuestionIdx);
-      if (currentAnswers.length >= players.length && timeLeft > 0) {
-         setTimeLeft(0);
-      }
-    }
-  }, [answers, players.length, currentQuestionIdx, gameState, timeLeft]);
-
-  useEffect(() => {
-    let timer: any;
-    if (gameState === 'PLAYING' && timeLeft > 0) {
-      timer = setTimeout(() => setTimeLeft(timeLeft - 1), 1000);
-    } else if (gameState === 'PLAYING' && timeLeft === 0) {
-      nextQuestion();
-    }
-    return () => clearTimeout(timer);
-  }, [gameState, timeLeft]);
-
-  const handleSelectCategory = async (cat: string) => {
-    setSelectedCategory(cat);
-    setGameState('QR');
-    
-    // Generate a short 6-char PIN (e.g. abc-123)
-    const chars = 'abcdefghjkmnpqrstuvwxyz23456789';
-    let pin = '';
-    for(let i=0; i<6; i++) pin += chars[Math.floor(Math.random() * chars.length)];
-    pin = pin.slice(0,3) + '-' + pin.slice(3);
-    
-    // Create new session in supabase
-    const { data } = await supabase.from('game_sessions').insert([{ status: 'waiting', category: cat, pin }]).select().single();
-    if (data) {
-      setSessionId(data.id);
-      setSessionPin(data.pin);
-      
-      // Subscribe to players
-      const subP = supabase.channel(`players_${data.id}`)
-        .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'game_players', filter: `session_id=eq.${data.id}` }, (payload) => {
-           setPlayers(prev => {
-              if (prev.find(p => p.id === payload.new.id)) return prev;
-              return [...prev, payload.new];
-           });
-        }).subscribe();
-        
-      // Subscribe to answers
-      const subA = supabase.channel(`answers_${data.id}`)
-        .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'game_answers', filter: `session_id=eq.${data.id}` }, (payload) => {
-           setAnswers(prev => {
-              if (prev.find(a => a.id === payload.new.id)) return prev;
-              return [...prev, payload.new];
-           });
-        }).subscribe();
-
-      // We don't cleanup in a simple way to keep the demo working, but ideally we should save the channel refs.
-    }
-  };
-
-  const startGame = async () => {
-    if (!sessionId) return;
-    
-    // Fetch players safely just in case realtime events were missed
-    const { data: currentPlayers } = await supabase.from('game_players').select('*').eq('session_id', sessionId);
-    if (currentPlayers) {
-      setPlayers(currentPlayers);
-    }
-
-    setCurrentQuestionIdx(0);
-    setTimeLeft(30);
-    setGameState('PLAYING');
-    await supabase.from('game_sessions').update({ status: 'playing', current_question: 0 }).eq('id', sessionId);
-  };
-
-  const nextQuestion = async () => {
-    if (!sessionId || !selectedCategory) return;
-    
-    // Fetch answers safely directly from DB
-    const { data: fetchedAnswers } = await supabase
-      .from('game_answers')
-      .select('*')
-      .eq('session_id', sessionId)
-      .eq('question_index', currentQuestionIdx);
-      
-    const currentAnswers = fetchedAnswers || [];
-
-    // Evaluate current question scores before advancing
-    const q = QUESTION_CATEGORIES[selectedCategory][currentQuestionIdx];
-    const letterAnswer = ['A','B','C','D'][q.answerIndex];
-    
-    // Update players' scores locally based on correct answer
-    const updatedPlayers = [...players];
-    const scoreUpdates: { id: string; score: number }[] = [];
-    
-    currentAnswers.forEach(ans => {
-       if (ans.answer === letterAnswer) {
-          const playerIdx = updatedPlayers.findIndex(p => p.id === ans.player_id);
-          if (playerIdx > -1) {
-             const newScore = updatedPlayers[playerIdx].score + 1000 + (ans.response_time_ms || 0) * 10;
-             updatedPlayers[playerIdx] = { ...updatedPlayers[playerIdx], score: newScore };
-             scoreUpdates.push({ id: updatedPlayers[playerIdx].id, score: newScore });
-          }
-       }
-    });
-    setPlayers(updatedPlayers.sort((a,b) => b.score - a.score));
-
-    setTimeLeft(30);
-
-    // Next question logic
-    const nextIdx = currentQuestionIdx + 1;
-    if (nextIdx >= QUESTION_CATEGORIES[selectedCategory].length) {
-       setGameState('FINISHED');
-       await supabase.from('game_sessions').update({ status: 'finished' }).eq('id', sessionId);
-    } else {
-       setCurrentQuestionIdx(nextIdx);
-       await supabase.from('game_sessions').update({ current_question: nextIdx }).eq('id', sessionId);
-    }
-  };
-
-  const handleExit = () => {
-    setGameState('CATEGORIES');
-    setSessionId(null);
-    setSessionPin(null);
-    setPlayers([]);
-    setAnswers([]);
-  };
-
-  const handleRestart = async () => {
-    if (!sessionId) return;
-    const resetPlayers = players.map(p => ({ ...p, score: 0 }));
-    setPlayers(resetPlayers);
-    
-    await supabase.from('game_players').update({ score: 0 }).eq('session_id', sessionId);
-    await supabase.from('game_answers').delete().eq('session_id', sessionId);
-    await supabase.from('game_sessions').update({ status: 'playing', current_question: 0 }).eq('id', sessionId);
-    
-    setCurrentQuestionIdx(0);
-    setTimeLeft(30);
-    setGameState('PLAYING');
-  };
-
-  const renderPreguntasContent = () => {
-     if (gameState === 'CATEGORIES') {
-        return (
-          <div className="w-full h-full flex flex-col items-center justify-center">
-             <h2 className="text-4xl font-black text-transparent bg-clip-text bg-gradient-to-r from-orange-400 to-yellow-300 drop-shadow-lg mb-8 uppercase tracking-widest">
-               Selecciona una Categoría
-             </h2>
-             <div className="grid grid-cols-2 lg:grid-cols-3 gap-6 w-full max-w-4xl px-8">
-                {Object.keys(QUESTION_CATEGORIES).map(cat => (
-                  <button 
-                    key={cat}
-                    onClick={() => handleSelectCategory(cat)}
-                    className="box-3d-cyan relative group h-32 rounded-2xl flex flex-col items-center justify-center overflow-hidden hover:scale-105 transition-transform"
-                  >
-                     <div className="absolute inset-0 bg-black/20 group-hover:bg-transparent transition-colors"></div>
-                     <span className="text-2xl font-black text-white drop-shadow-md z-10">{cat}</span>
-                     <span className="text-xs text-cyan-200 z-10 font-bold uppercase mt-2">15 Preguntas</span>
-                  </button>
-                ))}
-             </div>
-          </div>
-        );
-     }
-
-     if (gameState === 'QR') {
-        return (
-          <div className="w-full h-full flex flex-col items-center justify-center p-8 text-center bg-[#191a24]/80 rounded-2xl">
-             <h2 className="text-4xl font-black text-white mb-2 uppercase">
-               Categoría: <span className="text-orange-400">{selectedCategory}</span>
-             </h2>
-             <p className="text-gray-400 text-lg mb-8 font-bold">¡Escanea el QR para unirte a la partida!</p>
-             
-             <div className="bg-white p-4 rounded-xl shadow-[0_0_30px_rgba(255,255,255,0.2)] border-4 border-orange-500 mb-8 flex flex-col items-center">
-                {sessionId ? (
-                   <>
-                     <QRCodeSVG value={`https://daniel-uribe-jeugos-navidad-2026.netlify.app/?session_id=${sessionId}`} size={200} level="H" includeMargin={false} />
-                     <p className="mt-4 text-xs font-bold text-gray-500 uppercase">O usa este PIN:</p>
-                     <p className="text-2xl text-gray-800 font-mono font-black bg-gray-100 px-4 py-2 rounded mt-1 select-all tracking-widest uppercase">{sessionPin}</p>
-                   </>
-                ) : (
-                   <div className="w-[200px] h-[200px] flex items-center justify-center text-gray-500 font-bold">Generando Sesión...</div>
-                )}
-             </div>
-
-             <button onClick={startGame} className="btn-3d-green px-12 py-4 text-2xl tracking-widest font-black rounded-xl">
-               COMENZAR PARTIDA
-             </button>
-          </div>
-        );
-     }
-
-     if (gameState === 'PLAYING' && selectedCategory) {
-        const q = QUESTION_CATEGORIES[selectedCategory][currentQuestionIdx];
-        const colors = [
-          { bg: 'bg-red-500', border: 'border-red-700', shape: '▲' },
-          { bg: 'bg-blue-500', border: 'border-blue-700', shape: '◆' },
-          { bg: 'bg-yellow-500', border: 'border-yellow-700', text: 'text-black', shape: '●' },
-          { bg: 'bg-green-500', border: 'border-green-700', shape: '■' }
-        ];
-
-        return (
-          <div className="w-full h-full flex flex-col p-8">
-             <div className="flex justify-between items-center mb-8">
-               <div className="flex gap-4">
-                  <button onClick={handleExit} className="bg-red-500/20 text-red-500 font-bold px-4 py-2 rounded-xl hover:bg-red-500 hover:text-white transition-all">
-                    Salir
-                  </button>
-                  <button onClick={handleRestart} className="bg-blue-500/20 text-blue-500 font-bold px-4 py-2 rounded-xl hover:bg-blue-500 hover:text-white transition-all">
-                    Reiniciar
-                  </button>
-               </div>
-               <span className="text-orange-400 font-black text-xl bg-orange-900/30 px-4 py-1 rounded-full uppercase">
-                 {selectedCategory}
-               </span>
-               <div className="flex items-center gap-6">
-                 <span className={`text-4xl font-black ${timeLeft <= 5 ? 'text-red-500 animate-pulse' : 'text-white'}`}>
-                   ⏳ {timeLeft}s
-                 </span>
-                 <span className="text-white font-black text-2xl bg-white/10 px-4 py-1 rounded-full">
-                   {currentQuestionIdx + 1} / 15
-                 </span>
-               </div>
-             </div>
-
-             <div className="bg-[#20222f] p-8 rounded-2xl border border-white/10 shadow-xl mb-8 flex-1 flex items-center justify-center text-center">
-                <h3 className="text-4xl font-black text-white leading-snug">{q.question}</h3>
-             </div>
-
-             <div className="grid grid-cols-2 gap-4 h-48">
-                {q.options.map((opt, idx) => (
-                   <div key={idx} className={`${colors[idx].bg} ${colors[idx].border} border-b-8 rounded-xl flex items-center p-6 shadow-lg relative overflow-hidden`}>
-                      <span className={`text-6xl absolute -left-4 opacity-20 ${colors[idx].text || 'text-white'}`}>{colors[idx].shape}</span>
-                      <span className={`text-5xl mr-4 drop-shadow-md ${colors[idx].text || 'text-white'}`}>{colors[idx].shape}</span>
-                      <span className={`text-3xl font-black ${colors[idx].text || 'text-white'} drop-shadow-md z-10`}>{opt.replace(/^[A-D]\) /, '')}</span>
-                   </div>
-                ))}
-             </div>
-
-             <div className="mt-8 flex justify-center">
-                <button onClick={nextQuestion} className="btn-3d-purple px-10 py-4 text-xl tracking-widest font-black rounded-xl">
-                  SIGUIENTE PREGUNTA
-                </button>
-             </div>
-          </div>
-        );
-     }
-
-     if (gameState === 'FINISHED') {
-        const winner = players.length > 0 ? players[0] : null;
-        return (
-          <div className="w-full h-full flex flex-col items-center justify-center p-4">
-             <Confetti width={window.innerWidth} height={window.innerHeight} recycle={true} numberOfPieces={300} />
-             <FaTrophy className="text-8xl text-yellow-400 drop-shadow-[0_0_30px_rgba(250,204,21,0.8)] mb-6 animate-bounce" />
-             <h2 className="text-4xl lg:text-5xl font-black text-white mb-2 uppercase tracking-widest text-center leading-snug">¡TENEMOS<br/>GANADOR!</h2>
-             {winner ? (
-                <>
-                  <p className="text-4xl font-black text-orange-400 mt-4 uppercase text-center">{winner.name}</p>
-                  <p className="text-2xl text-gray-300 mt-2 font-bold">{winner.score} PUNTOS</p>
-                </>
-             ) : (
-                <p className="text-2xl text-gray-400 mt-4">Nadie jugó :(</p>
-             )}
-
-             <div className="mt-12 flex gap-4">
-               <button onClick={handleExit} className="bg-red-500/20 text-red-500 px-10 py-4 text-xl tracking-widest font-black rounded-xl hover:bg-red-500 hover:text-white transition-all">
-                 SALIR AL INICIO
-               </button>
-               <button onClick={handleRestart} className="btn-3d-green px-10 py-4 text-xl tracking-widest font-black rounded-xl">
-                 REINICIAR PARTIDA
-               </button>
-             </div>
-          </div>
-        );
-     }
+  const changeTab = (tab: string) => {
+    if (tab !== activeTab) setScoreboard([]);
+    setActiveTab(tab);
   };
 
   return (
@@ -388,7 +39,6 @@ function App() {
       </div>
       
       <audio id="ganador-audio" src="/assets/ganador.mp3" preload="auto" />
-      {activeTab === 'PREGUNTAS' && <BackgroundMusic isPlaying={gameState === 'PLAYING'} />}
 
       {/* LEFT SIDEBAR */}
       <aside className="w-64 bg-[#191a24] flex flex-col justify-between border-r border-white/5 z-20 shadow-2xl overflow-y-auto custom-scrollbar">
@@ -398,11 +48,11 @@ function App() {
           </div>
 
           <nav className="space-y-1">
-            <div onClick={() => setActiveTab('PREGUNTAS')}><SidebarItem icon={<HelpCircle size={18} />} label="PREGUNTAS" active={activeTab === 'PREGUNTAS'} /></div>
-            <div onClick={() => setActiveTab('MIMICA')}><SidebarItem icon={<GiTribalMask size={18} />} label="MIMICA" active={activeTab === 'MIMICA'} /></div>
-            <div onClick={() => setActiveTab('DIBUJO')}><SidebarItem icon={<FaPaintBrush size={18} />} label="DIBUJO" active={activeTab === 'DIBUJO'} /></div>
+            <div onClick={() => changeTab('PREGUNTAS')}><SidebarItem icon={<HelpCircle size={18} />} label="PREGUNTAS" active={activeTab === 'PREGUNTAS'} /></div>
+            <div onClick={() => changeTab('MIMICA')}><SidebarItem icon={<GiTribalMask size={18} />} label="MIMICA" active={activeTab === 'MIMICA'} /></div>
+            <div onClick={() => changeTab('DIBUJO')}><SidebarItem icon={<FaPaintBrush size={18} />} label="DIBUJO" active={activeTab === 'DIBUJO'} /></div>
             <SidebarItem icon={<div className="w-1 h-4 bg-orange-500 rounded mr-1"></div>} label="LIVE DEALERS" />
-            <div onClick={() => setActiveTab('ROULETTE')}><SidebarItem icon={<CircleDashed size={18} />} label="ROULETTE" active={activeTab === 'ROULETTE'} /></div>
+            <div onClick={() => changeTab('ROULETTE')}><SidebarItem icon={<CircleDashed size={18} />} label="ROULETTE" active={activeTab === 'ROULETTE'} /></div>
             <SidebarItem icon={<Star size={18} />} label="MINES" />
             <SidebarItem icon={<Zap size={18} />} label="CRASH" />
           </nav>
@@ -430,54 +80,16 @@ function App() {
       {/* MAIN CONTENT AREA */}
       <main className="flex-1 flex flex-col relative z-10">
 
-        {toastMessage && (
-            <div className="fixed top-24 right-10 z-[100] bg-green-500 text-white px-6 py-3 rounded-xl font-bold shadow-2xl animate-fade-in-up border-2 border-white/20">
-                {toastMessage}
-            </div>
-        )}
-
-        {isResettingDB && (
-            <div className="fixed inset-0 bg-black/90 z-[200] flex flex-col items-center justify-center backdrop-blur-sm">
-               <div className="w-24 h-24 border-8 border-pink-500 border-t-transparent rounded-full animate-spin mb-8 shadow-[0_0_30px_rgba(236,72,153,0.5)]"></div>
-               <h2 className="text-4xl font-black text-white animate-pulse uppercase tracking-widest text-center">LIMPIANDO BASE DE DATOS...</h2>
-               <p className="text-pink-400 font-bold mt-4">Eliminando sesiones, jugadores y estados</p>
-            </div>
-        )}
-
-        {showConfirmReset && (
-            <div className="fixed inset-0 bg-black/80 z-[150] flex items-center justify-center backdrop-blur-sm p-4">
-               <div className="bg-[#1a1b26] border-2 border-red-500/50 rounded-2xl p-8 max-w-lg w-full text-center shadow-[0_0_50px_rgba(239,68,68,0.3)] animate-fade-in-up">
-                  <FaTrash className="text-red-500 text-6xl mx-auto mb-6" />
-                  <h2 className="text-3xl font-black text-white mb-4 uppercase">¿Borrar todo?</h2>
-                  <p className="text-gray-300 text-lg mb-8 font-bold">
-                     Estás a punto de borrar ABSOLUTAMENTE TODOS los datos de todos los juegos. Esto reiniciará las puntuaciones y expulsará a todos los jugadores. <br/><br/>
-                     <span className="text-red-400">Esta acción no se puede deshacer.</span>
-                  </p>
-                  <div className="flex gap-4 justify-center">
-                     <button onClick={() => setShowConfirmReset(false)} className="bg-gray-600 hover:bg-gray-500 text-white font-bold px-8 py-3 rounded-xl transition-colors">
-                        Cancelar
-                     </button>
-                     <button onClick={executeHardReset} className="bg-red-600 hover:bg-red-500 text-white font-black px-8 py-3 rounded-xl shadow-[0_0_15px_rgba(239,68,68,0.5)] transition-colors uppercase">
-                        Sí, Borrar Todo
-                     </button>
-                  </div>
-               </div>
-            </div>
-        )}
-        
         {/* TOP BAR */}
         <header className="h-16 flex items-center justify-between px-6 bg-[#111219] shadow-md z-30 border-b border-white/5">
           <div className="flex-1"></div>
           <div className="flex items-center gap-4 bg-[#191a24] rounded-full p-1.5 px-2 border border-white/5">
              <div className="flex items-center gap-2">
-                <div className="w-6 h-6 rounded-full bg-orange-500 flex items-center justify-center text-yellow-200 text-xs shadow-inner">🪙</div>
+                <div className="w-6 h-6 rounded-full bg-orange-500 flex items-center justify-center text-yellow-200 text-xs shadow-inner"><FaCoins /></div>
                 <span className="text-sm font-bold text-white">{balance.toFixed(2)}</span>
              </div>
           </div>
           <div className="flex-1 flex justify-end items-center gap-4">
-             <button onClick={() => setShowConfirmReset(true)} className="bg-red-500/20 text-red-500 border border-red-500/50 hover:bg-red-500 hover:text-white px-4 py-1.5 rounded-full text-xs font-black uppercase flex items-center gap-2 transition-colors mr-2">
-                <FaTrash /> Limpiar BD
-             </button>
              <div className="flex items-center gap-3 bg-[#191a24] p-1.5 pr-4 rounded-full border border-white/5 cursor-pointer">
                 <div className="flex flex-col items-end">
                    <span className="text-[10px] font-bold text-white uppercase tracking-wider">NEOMODEON</span>
@@ -532,7 +144,7 @@ function App() {
                       
                       {/* Screen Board */}
                       <div className="flex-1 bg-[#1a1130] border-8 border-[#eab308] shadow-[inset_0_0_50px_rgba(0,0,0,0.9)] relative z-10 overflow-y-auto custom-scrollbar flex flex-col">
-                         {activeTab === 'PREGUNTAS' ? renderPreguntasContent() : activeTab === 'MIMICA' ? <MimicaDashboard /> : <DibujoDashboard />}
+                         {activeTab === 'PREGUNTAS' ? <PreguntasDashboard onScoreboard={onScoreboard} /> : activeTab === 'MIMICA' ? <MimicaDashboard onScoreboard={onScoreboard} /> : <DibujoDashboard onScoreboard={onScoreboard} />}
                       </div>
 
                       {/* Right Pillar (Tiki) */}
@@ -573,24 +185,23 @@ function App() {
           <div className="flex items-center gap-2">
              <FaTrophy className="text-yellow-500 text-lg" />
              <span className="text-sm font-black text-white uppercase tracking-wider">RANKING EN VIVO</span>
-             <span className="bg-green-900/50 text-green-400 text-[10px] font-bold px-1.5 rounded-full">{players.length}</span>
+             <span className="bg-green-900/50 text-green-400 text-[10px] font-bold px-1.5 rounded-full">{scoreboard.length}</span>
           </div>
           <ChevronRight size={14} className="text-gray-500 cursor-pointer hover:text-white" />
         </div>
 
         <div className="flex-1 space-y-3 overflow-y-auto pr-2 custom-scrollbar">
-          {players.length === 0 ? (
-             <div className="text-center text-gray-500 text-xs py-10 font-bold">Esperando jugadores...</div>
+          {scoreboard.length === 0 ? (
+             <div className="text-center text-gray-500 text-xs py-10 font-bold">Esperando equipos...</div>
           ) : (
-             // players are already sorted by score
-             players.map((p, idx) => (
+             scoreboard.map((p, idx) => (
                <div key={idx} className={`bg-[#20222f] p-3 rounded-xl border flex items-center gap-3 ${idx === 0 ? 'border-yellow-500 shadow-[0_0_15px_rgba(234,179,8,0.3)]' : 'border-white/5'}`}>
                   <div className={`w-8 h-8 rounded-full flex items-center justify-center text-white font-black ${idx === 0 ? 'bg-yellow-500' : 'bg-gray-600'}`}>
                      {idx === 0 ? <FaCrown className="text-white"/> : p.name.charAt(0).toUpperCase()}
                   </div>
                   <div className="flex-1 flex flex-col">
                      <span className="text-sm font-black text-white uppercase tracking-wider">{p.name}</span>
-                     <span className="text-xs text-orange-400 font-bold">{p.score} Pts</span>
+                     <span className="text-xs text-orange-400 font-bold">{p.detail}</span>
                   </div>
                   {idx === 0 && <FaTrophy className="text-yellow-500" />}
                </div>
