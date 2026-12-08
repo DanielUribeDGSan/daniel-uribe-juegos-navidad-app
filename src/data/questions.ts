@@ -1,3 +1,5 @@
+import { CULTURA_GENERAL, ENTRETENIMIENTO, MEXICO, NAVIDAD } from './questions_extra';
+
 export type Question = {
   question: string;
   options: string[];
@@ -90,4 +92,15 @@ export const QUESTION_CATEGORIES: Record<string, Question[]> = {
     { question: "Y lo es, y lo es, y no me lo adivinas en un mes.", options: ["A) El hilo", "B) El tiempo", "C) El reloj", "D) La vida"], answerIndex: 0 },
     { question: "Sube llena, baja vacía, y si no se da prisa la sopa se enfría.", options: ["A) La cuchara", "B) La olla", "C) La escalera", "D) La cubeta"], answerIndex: 0 },
   ]
+};
+
+/** Categorías en el orden del juego: las primeras 4 son las rondas por defecto. */
+export const PREGUNTAS_CATEGORIES: Record<string, Question[]> = {
+  'Navidad': NAVIDAD,
+  'Cultura general': [...CULTURA_GENERAL, ...QUESTION_CATEGORIES['Generales']],
+  'México': MEXICO,
+  'Cine, música y TV': ENTRETENIMIENTO,
+  'Deportes': QUESTION_CATEGORIES['Deportes'],
+  'Animales': QUESTION_CATEGORIES['Animales'],
+  'Refranes y adivinanzas': [...QUESTION_CATEGORIES['Refranes'], ...QUESTION_CATEGORIES['Adivinanzas']],
 };

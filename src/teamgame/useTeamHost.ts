@@ -1,25 +1,54 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { RealtimeChannel } from '@supabase/supabase-js';
 import { supabase } from '../supabase';
-import { ActionPayload, EV, HelloPayload, JoinPayload, channelName } from './protocol';
+import { ActionPayload, EV, GameKind, HelloPayload, JoinPayload, PublicState, channelName } from './protocol';
 import {
-  GameConfig, HostState, applyAction, initialState, joinTeam, randomSessionId, tick, toPublic,
+  GameConfig, HostState, applyAction, initialState, joinTeam, migrate, randomSessionId, tick, toPublic,
 } from './engine';
 
-const storageKey = (cfg: GameConfig) => `tg_host_${cfg.game}`;
+/** Reglas de un juego para la pantalla principal (funciones puras). */
+export interface HostLogic<S extends PublicState> {
+  game: GameKind;
+  initial: (sessionId: string) => S;
+  migrate: (saved: S) => S;
+  tick: (s: S) => S;
+  apply: (s: S, a: ActionPayload) => S;
+  toPublic: (s: S) => PublicState;
+}
 
-const load = (cfg: GameConfig): HostState => {
+/** Adaptador para los juegos por turnos (preguntas, mímica, dibujo, precio). */
+const engineCache = new WeakMap<GameConfig, HostLogic<HostState>>();
+const engineLogic = (cfg: GameConfig): HostLogic<HostState> => {
+  let l = engineCache.get(cfg);
+  if (!l) {
+    l = {
+      game: cfg.game,
+      initial: id => initialState(cfg, id),
+      migrate: saved => migrate(cfg, saved),
+      tick: s => tick(cfg, s),
+      apply: (s, a) => applyAction(cfg, s, a),
+      toPublic,
+    };
+    engineCache.set(cfg, l);
+  }
+  return l;
+};
+
+const storageKey = (game: GameKind) => `tg_host_${game}`;
+
+function load<S extends PublicState>(logic: HostLogic<S>): S {
   try {
-    const raw = localStorage.getItem(storageKey(cfg));
+    const raw = localStorage.getItem(storageKey(logic.game));
     if (raw) {
-      const saved = JSON.parse(raw) as HostState;
-      if (saved && saved.game === cfg.game && saved.sessionId && Array.isArray(saved.teams)) {
-        return { ...saved, teams: saved.teams.map(t => ({ ...t, connected: false })) };
+      const saved = JSON.parse(raw) as S;
+      if (saved && saved.game === logic.game && saved.sessionId && Array.isArray(saved.teams)) {
+        const m = logic.migrate(saved);
+        return { ...m, teams: m.teams.map(t => ({ ...t, connected: false })) };
       }
     }
   } catch { /* sin almacenamiento */ }
-  return initialState(cfg, randomSessionId());
-};
+  return logic.initial(randomSessionId());
+}
 
 /** Eventos extra (por ejemplo los trazos del dibujo). */
 export type ExtraHandler = (event: string, payload: any) => void;
@@ -28,38 +57,38 @@ export type ExtraHandler = (event: string, payload: any) => void;
  * Pantalla principal: dueña del estado del juego. Lo transmite cada segundo
  * por Supabase Realtime y recibe las acciones de los celulares.
  */
-export function useTeamHost(cfg: GameConfig, extraEvents: string[] = [], onExtra?: ExtraHandler) {
-  const [boot] = useState(() => load(cfg));
-  const stateRef = useRef<HostState>(boot);
-  const [state, setState] = useState<HostState>(boot);
+export function useHost<S extends PublicState>(logic: HostLogic<S>, extraEvents: string[] = [], onExtra?: ExtraHandler) {
+  const [boot] = useState(() => load(logic));
+  const stateRef = useRef<S>(boot);
+  const [state, setState] = useState<S>(boot);
   const channelRef = useRef<RealtimeChannel | null>(null);
   const lastSeen = useRef<Record<number, number>>({});
   const onExtraRef = useRef(onExtra);
   onExtraRef.current = onExtra;
 
-  const broadcast = useCallback((s: HostState) => {
-    channelRef.current?.send({ type: 'broadcast', event: EV.STATE, payload: toPublic(s) });
-  }, []);
+  const broadcast = useCallback((s: S) => {
+    channelRef.current?.send({ type: 'broadcast', event: EV.STATE, payload: logic.toPublic(s) });
+  }, [logic]);
 
-  const commit = useCallback((next: HostState) => {
+  const commit = useCallback((next: S) => {
     if (next === stateRef.current) return;
     stateRef.current = next;
     setState(next);
-    try { localStorage.setItem(storageKey(cfg), JSON.stringify(next)); } catch { /* ignore */ }
+    try { localStorage.setItem(storageKey(logic.game), JSON.stringify(next)); } catch { /* ignore */ }
     broadcast(next);
-  }, [broadcast, cfg]);
+  }, [broadcast, logic]);
 
-  const update = useCallback((fn: (s: HostState) => HostState) => commit(fn(stateRef.current)), [commit]);
+  const update = useCallback((fn: (s: S) => S) => commit(fn(stateRef.current)), [commit]);
 
   // Guardar la sesión desde el inicio: si cambias de juego y regresas, los QR siguen siendo los mismos
   useEffect(() => {
-    try { localStorage.setItem(storageKey(cfg), JSON.stringify(stateRef.current)); } catch { /* ignore */ }
-  }, [cfg, state.sessionId]);
+    try { localStorage.setItem(storageKey(logic.game), JSON.stringify(stateRef.current)); } catch { /* ignore */ }
+  }, [logic, state.sessionId]);
 
   // Canal de Realtime de esta sesión
   useEffect(() => {
     const seen = (teamId: number) => { if (teamId) lastSeen.current[teamId] = Date.now(); };
-    const ch = supabase.channel(channelName(cfg.game, state.sessionId), {
+    const ch = supabase.channel(channelName(logic.game, state.sessionId), {
       config: { broadcast: { self: false } },
     });
     ch.on('broadcast', { event: EV.HELLO }, ({ payload }) => {
@@ -75,7 +104,7 @@ export function useTeamHost(cfg: GameConfig, extraEvents: string[] = [], onExtra
     ch.on('broadcast', { event: EV.ACTION }, ({ payload }) => {
       const a = payload as ActionPayload;
       seen(a?.teamId);
-      commit(applyAction(cfg, stateRef.current, a));
+      commit(logic.apply(stateRef.current, a));
     });
     extraEvents.forEach(ev => {
       ch.on('broadcast', { event: ev }, ({ payload }) => onExtraRef.current?.(ev, payload));
@@ -99,12 +128,12 @@ export function useTeamHost(cfg: GameConfig, extraEvents: string[] = [], onExtra
       let next = cur;
       const teams = cur.teams.map(t => ({ ...t, connected: now - (lastSeen.current[t.id] || 0) < 8000 }));
       if (teams.some((t, i) => t.connected !== cur.teams[i].connected)) next = { ...next, teams };
-      next = tick(cfg, next);
+      next = logic.tick(next);
       if (next !== cur) commit(next);
       else broadcast(cur);
     }, 1000);
     return () => clearInterval(id);
-  }, [cfg, commit, broadcast]);
+  }, [logic, commit, broadcast]);
 
   const send = useCallback((event: string, payload: any) => {
     channelRef.current?.send({ type: 'broadcast', event, payload });
@@ -113,8 +142,13 @@ export function useTeamHost(cfg: GameConfig, extraEvents: string[] = [], onExtra
   /** Nueva sesión: nuevos QR, los celulares tienen que volver a escanear. */
   const newSession = useCallback(() => {
     lastSeen.current = {};
-    commit(initialState(cfg, randomSessionId()));
-  }, [cfg, commit]);
+    commit(logic.initial(randomSessionId()));
+  }, [logic, commit]);
 
   return { state, update, send, newSession };
+}
+
+/** Juegos por turnos. */
+export function useTeamHost(cfg: GameConfig, extraEvents: string[] = [], onExtra?: ExtraHandler) {
+  return useHost(engineLogic(cfg), extraEvents, onExtra);
 }

@@ -1,14 +1,15 @@
 import { useCallback, useEffect, useRef } from 'react';
-import { DIBUJO_WORDS } from '../../data/dibujo_words';
-import { GameConfig, backToLobby, nextRound, resolveItem, shuffle, skipWait, startGame } from '../../teamgame/engine';
+import { DIBUJO_CATEGORIES } from '../../data/dibujo_words';
+import { GameConfig, backToLobby, nextRound, resolveItem, skipWait, startGame } from '../../teamgame/engine';
 import { useTeamHost } from '../../teamgame/useTeamHost';
 import {
   FinishedScreen, PrepScreen, Ring, RoundEndScreen, StatusFn, SwitchScreen, TeamLobby, TurnHeader, TurnProgress, useReportStatus,
 } from '../../teamgame/HostScreens';
 import { EV } from '../../teamgame/protocol';
-import { HostWordButtons, TurnClock } from '../mimica/MimicaDashboard';
+import { HostWordButtons, LastWord, TurnClock } from '../mimica/MimicaDashboard';
 
-const WORDS = Array.from(new Set(DIBUJO_WORDS));
+const CATEGORIES = Object.keys(DIBUJO_CATEGORIES);
+const ALL: { cat: string; word: string }[] = CATEGORIES.flatMap(cat => DIBUJO_CATEGORIES[cat].map(word => ({ cat, word })));
 
 const CFG: GameConfig = {
   game: 'dibujo',
@@ -19,9 +20,12 @@ const CFG: GameConfig = {
   usesValidator: true,
   timed: true,
   passPenalty: 30,
-  defaultItems: 4,
-  buildPool: () => shuffle(WORDS.map((_, i) => i)),
-  applyItem: (_s, poolIdx) => ({ question: null, word: WORDS[poolIdx] ?? WORDS[0], answerIdx: null }),
+  defaultPerPlayer: 5,
+  defaultRounds: 4,
+  categories: CATEGORIES,
+  itemCount: ALL.length,
+  categoryOf: i => ALL[i].cat,
+  applyItem: i => ({ question: null, price: null, answerIdx: null, priceAnswer: null, word: (ALL[i] ?? ALL[0]).word }),
 };
 
 type Point = { x: number; y: number };
@@ -99,8 +103,8 @@ export default function DibujoDashboard({ onStatus }: { onStatus?: StatusFn }) {
   switch (s.phase) {
     case 'lobby':
       content = (
-        <TeamLobby cfg={CFG} s={s} itemsLabel="Dibujos por turno" onNewSession={newSession}
-          onStart={settings => update(cur => startGame(CFG, cur, { ...settings, category: null }))} />
+        <TeamLobby cfg={CFG} s={s} itemsLabel="Dibujos por jugador" onNewSession={newSession}
+          onStart={settings => update(cur => startGame(CFG, cur, settings))} />
       );
       break;
     case 'prep':
@@ -145,7 +149,9 @@ export default function DibujoDashboard({ onStatus }: { onStatus?: StatusFn }) {
             <div className="bg-surface-high rounded-lg p-4 text-sm font-semibold text-muted flex flex-col gap-1">
               <span>Adivina: <b className="text-on-surface">{s.teams.find(t => t.id === s.activeTeam)?.name}</b></span>
               <span>Valida: <b className="text-on-surface">{validator?.name}</b></span>
+              <span>{s.category} · dibujo {s.playerItem + 1} de {s.perPlayer}</span>
             </div>
+            <LastWord s={s} />
             <div className="mt-auto flex flex-col gap-2">
               <HostWordButtons
                 onCorrect={() => update(cur => resolveItem(CFG, cur, 'correct'))}

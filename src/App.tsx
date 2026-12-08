@@ -1,10 +1,12 @@
 import { useCallback, useState } from "react";
-import { FaExpand, FaPlay, FaQuestion, FaTheaterMasks, FaPaintBrush, FaDice } from "react-icons/fa";
+import { FaExpand, FaPlay, FaQuestion, FaTheaterMasks, FaPaintBrush, FaDice, FaTags, FaWarehouse } from "react-icons/fa";
 import type { IconType } from "react-icons";
 import SlotMachine from "./components/SlotMachine";
 import PreguntasDashboard from "./components/preguntas/PreguntasDashboard";
 import MimicaDashboard from "./components/mimica/MimicaDashboard";
 import DibujoDashboard from "./components/dibujo/DibujoDashboard";
+import PrecioDashboard from "./components/precio/PrecioDashboard";
+import SubastaDashboard from "./components/subasta/SubastaDashboard";
 import { GAME_META, GameTab, Img3D, LogoMark } from "./components/GameArt";
 import { HostStatus, Ring } from "./teamgame/HostScreens";
 import { TEAM_COLORS } from "./teamgame/protocol";
@@ -14,6 +16,8 @@ const TABS: { id: GameTab; Icon: IconType }[] = [
   { id: "PREGUNTAS", Icon: FaQuestion },
   { id: "MIMICA", Icon: FaTheaterMasks },
   { id: "DIBUJO", Icon: FaPaintBrush },
+  { id: "PRECIO", Icon: FaTags },
+  { id: "SUBASTA", Icon: FaWarehouse },
   { id: "RULETA", Icon: FaDice },
 ];
 
@@ -27,13 +31,13 @@ function GameCard({ id, active, onClick }: { id: GameTab; active: boolean; onCli
   return (
     <button
       onClick={onClick}
-      className={`tile ${meta.tile} group relative h-44 p-5 flex flex-col justify-end items-start text-left text-white transition-transform hover:-translate-y-1 ${active ? "ring-[3px] ring-gold ring-offset-4 ring-offset-bg" : ""}`}
+      className={`tile ${meta.tile} group relative h-36 p-4 flex flex-col justify-end items-start text-left text-white transition-transform hover:-translate-y-1 ${active ? "ring-[3px] ring-gold ring-offset-4 ring-offset-bg" : ""}`}
     >
-      <Img3D name={meta.img} className="absolute -top-1 -right-2 w-32 h-32 transition-transform duration-300 group-hover:scale-110 group-hover:-rotate-6" />
+      <Img3D name={meta.img} className="absolute -top-1 -right-2 w-24 h-24 transition-transform duration-300 group-hover:scale-110 group-hover:-rotate-6" />
       <span className="w-9 h-9 rounded-full bg-white text-bg flex items-center justify-center mb-3 relative">
         <FaPlay className="text-xs ml-0.5" />
       </span>
-      <span className="font-display font-bold text-xl relative">{meta.name}</span>
+      <span className="font-display font-bold text-lg leading-tight relative">{meta.name}</span>
       <span className="text-sm font-semibold opacity-85 relative">{meta.subtitle}</span>
     </button>
   );
@@ -161,7 +165,7 @@ export default function App() {
         {showCards && (
           <section className="flex flex-col gap-4">
             <h2 className="font-display font-semibold text-xl">Juegos</h2>
-            <div className="grid grid-cols-4 gap-5 pt-3">
+            <div className="grid grid-cols-3 gap-4 pt-3">
               {TABS.map(({ id }) => <GameCard key={id} id={id} active={tab === id} onClick={() => selectTab(id)} />)}
             </div>
           </section>
@@ -171,6 +175,8 @@ export default function App() {
           {tab === "PREGUNTAS" && <PreguntasDashboard onStatus={onStatus} />}
           {tab === "MIMICA" && <MimicaDashboard onStatus={onStatus} />}
           {tab === "DIBUJO" && <DibujoDashboard onStatus={onStatus} />}
+          {tab === "PRECIO" && <PrecioDashboard onStatus={onStatus} />}
+          {tab === "SUBASTA" && <SubastaDashboard onStatus={onStatus} />}
           {tab === "RULETA" && <SlotMachine />}
         </section>
       </main>

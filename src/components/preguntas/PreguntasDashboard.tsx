@@ -1,16 +1,14 @@
-import { useState } from 'react';
 import { FaForward } from 'react-icons/fa';
 import { BsTriangleFill, BsDiamondFill, BsCircleFill, BsSquareFill } from 'react-icons/bs';
-import { QUESTION_CATEGORIES, Question } from '../../data/questions';
+import { PREGUNTAS_CATEGORIES, Question } from '../../data/questions';
 import { GameConfig, backToLobby, nextRound, resolveItem, shuffle, skipWait, startGame } from '../../teamgame/engine';
 import { useTeamHost } from '../../teamgame/useTeamHost';
 import {
   FinishedScreen, PrepScreen, Ring, RoundEndScreen, StatusFn, SwitchScreen, TeamLobby, TurnHeader, TurnProgress, useReportStatus,
 } from '../../teamgame/HostScreens';
 
-const CATEGORIES = Object.keys(QUESTION_CATEGORIES);
-const ALL: { cat: string; q: Question }[] = CATEGORIES.flatMap(cat => QUESTION_CATEGORIES[cat].map(q => ({ cat, q })));
-const MIX = 'Mezcla';
+const CATEGORIES = Object.keys(PREGUNTAS_CATEGORIES);
+const ALL: { cat: string; q: Question }[] = CATEGORIES.flatMap(cat => PREGUNTAS_CATEGORIES[cat].map(q => ({ cat, q })));
 
 export const stripLetter = (opt: string) => opt.replace(/^[A-D]\)\s*/, '');
 
@@ -18,23 +16,25 @@ const CFG: GameConfig = {
   game: 'preguntas',
   prepTime: 10,
   itemTime: 30,
-  feedbackTime: 4,
-  switchTime: 10,
+  feedbackTime: 3,
+  switchTime: 5,
   usesValidator: false,
   timed: false,
   passPenalty: 0,
-  defaultItems: 4,
-  buildPool: s => {
-    const idx = ALL.map((_, i) => i);
-    if (!s.category || s.category === MIX) return shuffle(idx);
-    // Primero la categoría elegida; si se acaban, siguen las demás.
-    const chosen = shuffle(idx.filter(i => ALL[i].cat === s.category));
-    const rest = shuffle(idx.filter(i => ALL[i].cat !== s.category));
-    return [...chosen, ...rest];
-  },
-  applyItem: (_s, poolIdx) => {
-    const { q } = ALL[poolIdx] ?? ALL[0];
-    return { question: { text: q.question, options: q.options.map(stripLetter) }, word: null, answerIdx: q.answerIndex };
+  defaultPerPlayer: 5,
+  defaultRounds: 4,
+  categories: CATEGORIES,
+  itemCount: ALL.length,
+  categoryOf: i => ALL[i].cat,
+  applyItem: i => {
+    const { q } = ALL[i] ?? ALL[0];
+    // Se revuelven las opciones para que la correcta no quede siempre en el mismo lugar.
+    const order = shuffle(q.options.map((_, k) => k));
+    return {
+      question: { text: q.question, options: order.map(k => stripLetter(q.options[k])) },
+      word: null, price: null, priceAnswer: null,
+      answerIdx: order.indexOf(q.answerIndex),
+    };
   },
 };
 
@@ -48,26 +48,13 @@ const OPTIONS = [
 
 export default function PreguntasDashboard({ onStatus }: { onStatus?: StatusFn }) {
   const { state: s, update, newSession } = useTeamHost(CFG);
-  const [category, setCategory] = useState<string>(s.category ?? CATEGORIES[0]);
   useReportStatus(s, onStatus);
 
   switch (s.phase) {
     case 'lobby':
       return (
-        <TeamLobby
-          cfg={CFG} s={s} itemsLabel="Preguntas por turno" onNewSession={newSession}
-          onStart={settings => update(cur => startGame(CFG, cur, { ...settings, category }))}
-          extraSettings={
-            <div className="flex flex-wrap gap-2">
-              {[...CATEGORIES, MIX].map(c => (
-                <button key={c} onClick={() => setCategory(c)}
-                  className={`px-4 py-2 rounded-full text-sm font-semibold transition-colors ${category === c ? 'bg-accent text-white' : 'bg-surface-high text-muted hover:text-on-surface'}`}>
-                  {c}
-                </button>
-              ))}
-            </div>
-          }
-        />
+        <TeamLobby cfg={CFG} s={s} itemsLabel="Preguntas por jugador" onNewSession={newSession}
+          onStart={settings => update(cur => startGame(CFG, cur, settings))} />
       );
     case 'prep':
       return <PrepScreen s={s} prepTime={CFG.prepTime} onSkip={() => update(cur => skipWait(CFG, cur))} />;
@@ -95,7 +82,7 @@ export default function PreguntasDashboard({ onStatus }: { onStatus?: StatusFn }
 
       <div className="flex-1 flex items-center gap-8 bg-surface-high rounded-xl p-8 min-h-0">
         <div className="flex-1 flex flex-col gap-4">
-          <span className="text-sm font-semibold text-accent-soft">{s.category === MIX ? 'Pregunta' : s.category}</span>
+          <span className="text-sm font-semibold text-accent-soft">{s.category ?? 'Pregunta'}</span>
           <h3 className="font-display font-bold text-4xl leading-tight">{q?.text}</h3>
           {r ? (
             <span className={`self-start px-4 py-1.5 rounded-full font-display font-semibold text-xl ${r.correct ? 'bg-ok/15 text-ok' : 'bg-bad/15 text-bad'}`}>

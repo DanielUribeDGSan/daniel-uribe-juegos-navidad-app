@@ -23,6 +23,8 @@
   --color-cat-purple: #1F8452;
   --color-cat-blue: #9B2347;
   --color-cat-amber: #C88A1C;
+  --color-cat-pine: #17675A;
+  --color-cat-cocoa: #8A5530;
 
   /* Equipos: color de fondo y versión clara para texto */
   --color-team1: #C8302F;
@@ -146,7 +148,27 @@
 .snow::before, .snow::after { content: ""; inset: 0; animation-duration: 34s; background-size: 300px 300px, 180px 180px; background-position: 120px 40px, 30px 150px; opacity: 0.6; }
 .snow::after { animation-duration: 48s; opacity: 0.4; }
 @keyframes snowfall { from { transform: translateY(0); } to { transform: translateY(220px); } }
-@media (prefers-reduced-motion: reduce) { .snow, .snow::before, .snow::after, .float { animation: none; } }
+/* Subasta: cortina metálica del almacén que se sube */
+.door {
+  position: absolute; inset: 0; z-index: 5; border-radius: inherit;
+  background: repeating-linear-gradient(180deg, #9AA3A8 0 18px, #7D868C 18px 22px, #B4BCC0 22px 24px);
+  box-shadow: inset 0 -14px 0 #5C6468;
+  animation: door-up 1.8s cubic-bezier(.6, 0, .4, 1) .5s forwards;
+}
+.door::after {
+  content: ''; position: absolute; left: 50%; bottom: 22px; width: 90px; height: 12px; margin-left: -45px;
+  border-radius: 6px; background: #4A5155;
+}
+@keyframes door-up { to { transform: translateY(-102%); } }
+.pop-in { opacity: 0; animation: pop-in .5s cubic-bezier(.2, .9, .3, 1.3) forwards; }
+@keyframes pop-in { from { opacity: 0; transform: translateY(14px) scale(.92); } to { opacity: 1; transform: none; } }
+.bid-flash { animation: bid-flash .6s ease-out; }
+@keyframes bid-flash { from { transform: scale(1.15); color: #F6C453; } to { transform: none; } }
+@media (prefers-reduced-motion: reduce) {
+  .snow, .snow::before, .snow::after, .float, .bid-flash { animation: none; }
+  .door { display: none; }
+  .pop-in { animation-duration: .01s; }
+}
 }
 
 .custom-scrollbar::-webkit-scrollbar { width: 6px; }

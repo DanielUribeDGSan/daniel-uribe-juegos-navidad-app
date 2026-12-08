@@ -1,0 +1,125 @@
+{
+  "_info": "Subasta de almacenes. Cada artículo: [nombre, detalle que se revela, valor en pesos, artículo de Wikipedia en inglés para la foto]. Los primeros 3 se ven durante la subasta; los demás vienen en cajas cerradas. Fotos: node scripts/fetch-wiki-images.mjs subasta",
+  "units": [
+    {
+      "name": "La bodega de la fiesta",
+      "hint": "Era de alguien que rentaba equipo para fiestas.",
+      "items": [
+        ["Bocina gigante", "No prende", 400, "Loudspeaker"],
+        ["Esfera disco", "Le faltan espejitos", 300, "Disco ball"],
+        ["Máquina de humo", "Funciona", 900, "Fog machine"],
+        ["Cajas de vasos desechables", "Muchísimos", 150, "Disposable cup"],
+        ["Mesa plegable", "Buen estado", 600, "Folding table"],
+        ["Piñatas viejas", "Aplastadas", 80, "Piñata"]
+      ]
+    },
+    {
+      "name": "La bodega del abuelo",
+      "hint": "Nadie la abría desde hace 30 años.",
+      "items": [
+        ["Sillón viejo", "Con resortes salidos", 300, "Club chair"],
+        ["Cajas de revistas", "Revistas de los 80", 200, "Magazine"],
+        ["Lámpara antigua", "De aceite, funciona", 800, "Kerosene lamp"],
+        ["Colección de monedas", "¡Monedas antiguas de plata!", 9000, "Coin collecting"],
+        ["Reloj de bolsillo", "De plata, funciona", 6000, "Pocket watch"],
+        ["Rocola", "Clásica, restaurable", 3500, "Jukebox"]
+      ]
+    },
+    {
+      "name": "La bodega del gamer",
+      "hint": "Dicen que aquí guardaba sus cosas un streamer.",
+      "items": [
+        ["Silla gamer", "Rota de un brazo", 900, "Gaming chair"],
+        ["Consola retro", "Con cartuchos", 2500, "Nintendo Entertainment System"],
+        ["Monitor", "Pantalla estrellada", 200, "Computer monitor"],
+        ["Cajas de cables", "Puro cable enredado", 100, "Extension cord"],
+        ["Control de videojuegos", "Le faltan botones", 50, "Game controller"],
+        ["Computadora gamer", "¡Casi nueva!", 18000, "Gaming computer"]
+      ]
+    },
+    {
+      "name": "La bodega del taller",
+      "hint": "Huele a aceite y gasolina.",
+      "items": [
+        ["Caja de herramientas", "Completa", 2500, "Toolbox"],
+        ["Llantas usadas", "Lisas", 400, "Tire"],
+        ["Bicicleta oxidada", "Sin cadena", 300, "Bicycle"],
+        ["Moto clásica tipo Vespa", "¡Restaurada!", 25000, "Vespa"],
+        ["Gato hidráulico", "Funciona", 900, "Jack (device)"],
+        ["Botes de pintura", "Secos", 50, "Paint"]
+      ]
+    },
+    {
+      "name": "La bodega de la mudanza",
+      "hint": "Alguien se fue rápido y dejó todo.",
+      "items": [
+        ["Refrigerador", "No enfría", 500, "Refrigerator"],
+        ["Colchón", "Manchado", 100, "Mattress"],
+        ["Televisión grande", "De bulbos, pesadísima", 150, "Television set"],
+        ["Vajilla de porcelana", "Completa", 2000, "Bone china"],
+        ["Bolsas de ropa usada", "Pasada de moda", 300, "Used good"],
+        ["Horno de microondas", "Funciona", 700, "Microwave oven"]
+      ]
+    },
+    {
+      "name": "La bodega de la boutique",
+      "hint": "Era de una tienda de ropa que cerró.",
+      "items": [
+        ["Maniquíes", "Les faltan brazos", 600, "Mannequin"],
+        ["Perchero con vestidos", "Vestidos de fiesta", 1500, "Dress"],
+        ["Bolsas de marca", "Son imitación", 400, "Handbag"],
+        ["Cajas de zapatos nuevos", "¡De marca y con etiqueta!", 6000, "Shoe"],
+        ["Joyería", "De fantasía", 300, "Costume jewelry"],
+        ["Máquina de coser", "Industrial, funciona", 3500, "Singer Corporation"]
+      ]
+    },
+    {
+      "name": "La bodega del músico",
+      "hint": "Era de un grupo de rock de los 90.",
+      "items": [
+        ["Batería completa", "Parches rotos", 3000, "Drum kit"],
+        ["Amplificador", "Funciona", 2500, "Instrument amplifier"],
+        ["Atriles", "Doblados", 100, "Music stand"],
+        ["Saxofón", "¡Profesional!", 9000, "Saxophone"],
+        ["Guitarra eléctrica", "¡Firmada, de colección!", 15000, "Fender Stratocaster"],
+        ["Discos de vinil", "Clásicos", 1500, "Phonograph record"]
+      ]
+    },
+    {
+      "name": "La bodega navideña",
+      "hint": "Alguien decoraba toda su calle en diciembre.",
+      "items": [
+        ["Bolsas de globos", "Desinflados", 100, "Balloon"],
+        ["Árbol de Navidad gigante", "Le faltan ramas", 800, "Christmas tree"],
+        ["Cajas de luces", "Fundidas", 100, "Rope light"],
+        ["Nacimiento de barro", "Antiguo, hecho a mano", 5000, "Nativity scene"],
+        ["Trenecito eléctrico", "De colección, funciona", 3500, "Model railway"],
+        ["Esferas", "Casi todas rotas", 50, "Christmas ornament"]
+      ]
+    },
+    {
+      "name": "La bodega del gimnasio",
+      "hint": "Un gimnasio de colonia que cerró.",
+      "items": [
+        ["Caminadora", "No arranca", 800, "Treadmill"],
+        ["Pesas", "Juego completo", 2500, "Dumbbell"],
+        ["Bicicleta fija", "Funciona", 2000, "Stationary bicycle"],
+        ["Costal de box", "Roto", 200, "Punching bag"],
+        ["Tapetes de yoga", "Usados", 150, "Yoga mat"],
+        ["Botes de proteína", "Caducados", 0, "Protein supplement"]
+      ]
+    },
+    {
+      "name": "La bodega del cine",
+      "hint": "Era de un cine de pueblo de los años 60.",
+      "items": [
+        ["Proyector antiguo", "De colección", 6000, "Movie projector"],
+        ["Butacas de cine", "Tapiz roto", 600, "Seat"],
+        ["Pósters de películas", "Originales de los 60", 4000, "Poster"],
+        ["Rollos de película", "Echados a perder", 100, "Film stock"],
+        ["Máquina de palomitas", "Funciona", 3500, "Popcorn maker"],
+        ["Cámara de cine", "Clásica, funciona", 8000, "Movie camera"]
+      ]
+    }
+  ]
+}

@@ -1,6 +1,6 @@
 import { FaCheck, FaForward } from 'react-icons/fa';
-import { MIMICA_WORDS } from '../../data/mimica_words';
-import { GameConfig, backToLobby, nextRound, resolveItem, shuffle, skipWait, startGame } from '../../teamgame/engine';
+import { MIMICA_CATEGORIES } from '../../data/mimica_words';
+import { GameConfig, backToLobby, nextRound, resolveItem, skipWait, startGame } from '../../teamgame/engine';
 import { useTeamHost } from '../../teamgame/useTeamHost';
 import {
   FinishedScreen, PrepScreen, Ring, RoundEndScreen, StatusFn, SwitchScreen, TeamBadge, TeamLobby, TurnHeader, TurnProgress, useReportStatus,
@@ -8,7 +8,8 @@ import {
 import { PublicState, formatTime } from '../../teamgame/protocol';
 import { MimicaArt } from '../GameArt';
 
-const WORDS = Array.from(new Set(MIMICA_WORDS));
+const CATEGORIES = Object.keys(MIMICA_CATEGORIES);
+const ALL: { cat: string; word: string }[] = CATEGORIES.flatMap(cat => MIMICA_CATEGORIES[cat].map(word => ({ cat, word })));
 
 const CFG: GameConfig = {
   game: 'mimica',
@@ -19,10 +20,24 @@ const CFG: GameConfig = {
   usesValidator: true,
   timed: true,
   passPenalty: 30,
-  defaultItems: 8,
-  buildPool: () => shuffle(WORDS.map((_, i) => i)),
-  applyItem: (_s, poolIdx) => ({ question: null, word: WORDS[poolIdx] ?? WORDS[0], answerIdx: null }),
+  defaultPerPlayer: 5,
+  defaultRounds: 4,
+  categories: CATEGORIES,
+  itemCount: ALL.length,
+  categoryOf: i => ALL[i].cat,
+  applyItem: i => ({ question: null, price: null, answerIdx: null, priceAnswer: null, word: (ALL[i] ?? ALL[0]).word }),
 };
+
+/** Resultado de la palabra anterior del mismo jugador. */
+export function LastWord({ s }: { s: PublicState }) {
+  const r = s.result;
+  if (!r || s.playerItem === 0) return null;
+  return (
+    <span className={`self-start px-3 py-1 rounded-full text-sm font-semibold ${r.correct ? 'bg-ok/20 text-ok' : 'bg-bad/20 text-bad'}`}>
+      Anterior: {r.reveal} · {r.correct ? 'adivinada' : r.kind === 'pass' ? `pasaron (+${r.penalty}s)` : `se acabó el tiempo (+${r.penalty}s)`}
+    </span>
+  );
+}
 
 /** Tiempo del turno (compartido por Mímica y Dibujo). */
 export function TurnClock({ s }: { s: PublicState }) {
@@ -50,8 +65,8 @@ export default function MimicaDashboard({ onStatus }: { onStatus?: StatusFn }) {
   switch (s.phase) {
     case 'lobby':
       return (
-        <TeamLobby cfg={CFG} s={s} itemsLabel="Palabras por turno" onNewSession={newSession}
-          onStart={settings => update(cur => startGame(CFG, cur, { ...settings, category: null }))} />
+        <TeamLobby cfg={CFG} s={s} itemsLabel="Palabras por jugador" onNewSession={newSession}
+          onStart={settings => update(cur => startGame(CFG, cur, settings))} />
       );
     case 'prep':
       return <PrepScreen s={s} prepTime={CFG.prepTime} onSkip={() => update(cur => skipWait(CFG, cur))} />;
@@ -72,6 +87,8 @@ export default function MimicaDashboard({ onStatus }: { onStatus?: StatusFn }) {
           <h2 className="font-display font-bold text-6xl">¡A actuar!</h2>
           <p className="text-2xl font-semibold">La palabra está en el celular. Los demás de <TeamBadge s={s} teamId={s.activeTeam} className="!text-white" /> griten sus respuestas.</p>
           <p className="text-lg font-semibold opacity-90">Valida {s.teams.find(t => t.id === s.validatorTeam)?.name} con su celular cuando lo adivinen.</p>
+          <p className="text-base font-semibold opacity-90">{s.category} · palabra {s.playerItem + 1} de {s.perPlayer}</p>
+          <LastWord s={s} />
         </div>
         <div className="flex flex-col items-center gap-4">
           <MimicaArt className="w-40 h-40" />

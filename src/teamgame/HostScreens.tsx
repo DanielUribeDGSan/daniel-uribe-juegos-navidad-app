@@ -6,8 +6,8 @@ import {
 } from 'react-icons/fa';
 import { WEB_URL } from '../supabase';
 import { Img3D } from '../components/GameArt';
-import { GameConfig, GameSettings, HostState } from './engine';
-import { Phase, PublicState, TEAM_COLORS, formatTime, memberName, rankTeams } from './protocol';
+import { GameConfig, GameSettings, HostState, defaultRoundCategories } from './engine';
+import { Phase, PublicState, TEAM_COLORS, TeamState, formatMoney, isScored, memberCount, memberName, rankTeams, scoreLabel } from './protocol';
 
 export const teamUrl = (s: PublicState, teamId: number) =>
   `${WEB_URL}/equipo?g=${s.game}&s=${s.sessionId}&t=${teamId}`;
@@ -30,6 +30,9 @@ export interface HostStatus {
 }
 export type StatusFn = (s: HostStatus) => void;
 
+export const scoreDetail = (s: PublicState, t: TeamState) =>
+  s.game === 'subasta' ? `Efectivo ${formatMoney(t.cash)} · Mercancía ${formatMoney(t.score)}` : `${t.correct} aciertos`;
+
 export const toStatus = (s: PublicState): HostStatus => {
   const teams = s.teams.slice(0, s.numTeams);
   return {
@@ -45,8 +48,8 @@ export const toStatus = (s: PublicState): HostStatus => {
     rows: rankTeams(s).filter(t => t.joined).map(t => ({
       teamId: t.id,
       name: t.name,
-      value: s.game === 'preguntas' ? `${t.score}` : formatTime(t.timeSec),
-      detail: `${t.correct} aciertos`,
+      value: s.game === 'subasta' ? scoreLabel(s.game, t) : isScored(s.game) ? `${t.score}` : scoreLabel(s.game, t),
+      detail: scoreDetail(s, t),
     })),
   };
 };
@@ -87,7 +90,7 @@ export function Ring({ value, max, size = 160, label, stroke = '#F6C453' }: { va
   );
 }
 
-const Stepper = ({ label, value, set, min, max }: { label: string; value: number; set: (n: number) => void; min: number; max: number }) => (
+export const Stepper = ({ label, value, set, min, max }: { label: string; value: number; set: (n: number) => void; min: number; max: number }) => (
   <div className="flex items-center gap-3 bg-surface-high rounded-full pl-5 pr-2 py-2">
     <span className="text-sm font-semibold text-muted">{label}</span>
     <button onClick={() => set(Math.max(min, value - 1))} aria-label={`Menos ${label}`} className="w-8 h-8 rounded-full bg-surface-highest hover:text-accent flex items-center justify-center"><FaMinus size={11} /></button>
@@ -109,7 +112,7 @@ interface LobbyProps {
   cfg: GameConfig;
   s: HostState;
   extraSettings?: ReactNode;
-  onStart: (settings: Omit<GameSettings, 'category'>) => void;
+  onStart: (settings: GameSettings) => void;
   onNewSession: () => void;
   itemsLabel: string;
 }
@@ -117,19 +120,53 @@ interface LobbyProps {
 export function TeamLobby({ cfg, s, extraSettings, onStart, onNewSession, itemsLabel }: LobbyProps) {
   const [numTeams, setNumTeams] = useState(s.numTeams);
   const [totalRounds, setTotalRounds] = useState(s.totalRounds);
-  const [itemsPerTurn, setItemsPerTurn] = useState(s.itemsPerTurn || cfg.defaultItems);
+  const [perPlayer, setPerPlayer] = useState(s.perPlayer || cfg.defaultPerPlayer);
+  const [cats, setCats] = useState<string[]>(s.roundCategories);
   const teams = s.teams.slice(0, numTeams);
-  const missing = teams.filter(t => !t.joined);
+  const roundCats = Array.from({ length: totalRounds }, (_, i) => cats[i] ?? defaultRoundCategories(cfg, totalRounds)[i]);
+  const perTeam = teams.map(t => memberCount(t) * perPlayer);
+  const sameSize = perTeam.every(n => n === perTeam[0]);
 
   return (
     <div className="flex flex-col gap-6">
       <div className="flex flex-wrap items-center gap-3">
         <Stepper label="Equipos" value={numTeams} set={setNumTeams} min={2} max={4} />
-        <Stepper label="Rondas" value={totalRounds} set={setTotalRounds} min={1} max={5} />
-        <Stepper label={itemsLabel} value={itemsPerTurn} set={setItemsPerTurn} min={1} max={15} />
+        <Stepper label="Rondas" value={totalRounds} set={setTotalRounds} min={1} max={6} />
+        <Stepper label={itemsLabel} value={perPlayer} set={setPerPlayer} min={1} max={10} />
         {extraSettings}
       </div>
 
+      <div className="flex flex-col gap-3">
+        <p className="text-sm text-muted font-semibold">
+          Cada integrante juega {perPlayer} seguidas y le pasa el celular al siguiente (5 segundos).
+          {' '}{sameSize ? `Son ${perTeam[0]} por equipo en cada ronda` : `Por equipo en cada ronda: ${perTeam.join(' / ')}`}
+          {' '}· {perTeam.reduce((a, b) => a + b, 0) * totalRounds} en toda la partida.
+        </p>
+        <div className="flex flex-wrap gap-2">
+          {roundCats.map((c, i) => (
+            <label key={i} className="flex items-center gap-2 bg-surface-high rounded-full pl-4 pr-2 py-1.5">
+              <span className="text-xs font-semibold text-muted">Ronda {i + 1}</span>
+              <select value={c} onChange={e => setCats(() => roundCats.map((x, j) => (j === i ? e.target.value : x)))}
+                className="bg-surface-highest rounded-full px-3 py-1 text-sm font-semibold outline-none focus:ring-2 focus:ring-accent">
+                {cfg.categories.map(cat => <option key={cat} value={cat}>{cat}</option>)}
+              </select>
+            </label>
+          ))}
+        </div>
+      </div>
+
+      <TeamJoinPanel s={s} numTeams={numTeams} onNewSession={onNewSession}
+        onStart={() => onStart({ numTeams, totalRounds, perPlayer, roundCategories: roundCats })} />
+    </div>
+  );
+}
+
+/** QR de cada equipo + botón de comenzar (compartido por todos los juegos). */
+export function TeamJoinPanel({ s, numTeams, onNewSession, onStart }: { s: PublicState; numTeams: number; onNewSession: () => void; onStart: () => void }) {
+  const teams = s.teams.slice(0, numTeams);
+  const missing = teams.filter(t => !t.joined);
+  return (
+    <>
       <SectionTitle right={
         <button onClick={onNewSession} className="btn btn-ghost !py-2 !px-4 text-sm"><FaQrcode /> Nuevos QR</button>
       }>
@@ -164,14 +201,14 @@ export function TeamLobby({ cfg, s, extraSettings, onStart, onNewSession, itemsL
       </div>
 
       <div className="flex flex-col items-center gap-2 pt-2">
-        <button onClick={() => onStart({ numTeams, totalRounds, itemsPerTurn })} disabled={missing.length > 0} className="btn btn-primary text-lg !px-10 !py-4">
+        <button onClick={onStart} disabled={missing.length > 0} className="btn btn-primary text-lg !px-10 !py-4">
           <FaPlay /> Comenzar
         </button>
         {missing.length > 0 && (
           <p className="text-sm text-muted font-semibold">Falta que se unan: {missing.map(t => `Equipo ${t.id}`).join(', ')}</p>
         )}
       </div>
-    </div>
+    </>
   );
 }
 
@@ -184,9 +221,9 @@ export function PrepScreen({ s, prepTime, onSkip }: { s: PublicState; prepTime: 
     <div className="flex-1 flex items-center justify-center">
       <div className={`tile ${c.bg} w-full max-w-3xl p-10 flex items-center gap-10 text-white`}>
         <div className="flex-1 flex flex-col gap-3">
-          <span className="text-sm font-semibold opacity-90">Ronda {s.round} de {s.totalRounds}</span>
+          <span className="text-sm font-semibold opacity-90">Ronda {s.round} de {s.totalRounds}{s.category ? ` · ${s.category}` : ''}</span>
           <h2 className="font-display font-bold text-5xl leading-tight">Turno de {team?.name}</h2>
-          <p className="text-xl font-semibold">Empieza <b className="font-display">{memberName(team)}</b>: tomen el celular del equipo.</p>
+          <p className="text-xl font-semibold">Empieza <b className="font-display">{memberName(team)}</b> con {s.perPlayer} seguidas: tomen el celular del equipo.</p>
           {s.validatorTeam > 0 && (
             <p className="text-base font-semibold opacity-90">Valida: {s.teams.find(t => t.id === s.validatorTeam)?.name}</p>
           )}
@@ -210,8 +247,8 @@ export function SwitchScreen({ s, switchTime, onSkip }: { s: PublicState; switch
     <div className="flex-1 flex flex-col items-center justify-center text-center gap-5">
       {r && (
         <span className={`px-4 py-1.5 rounded-full font-display font-semibold ${r.correct ? 'bg-ok/15 text-ok' : 'bg-bad/15 text-bad'}`}>
-          {r.correct ? '¡Correcto!' : r.kind === 'pass' ? 'Pasaron' : r.kind === 'timeout' ? 'Se acabó el tiempo' : 'Incorrecto'}
-          {s.game !== 'preguntas' && r.reveal && ` · ${r.reveal}`}
+          {r.correct ? '¡Correcto!' : r.kind === 'pass' ? 'Pasaron' : r.kind === 'timeout' ? 'Se acabó el tiempo' : s.game === 'precio' ? `+${r.points} pts` : 'Incorrecto'}
+          {(s.game === 'mimica' || s.game === 'dibujo') && r.reveal && ` · ${r.reveal}`}
           {r.penalty > 0 && ` · +${r.penalty}s`}
         </span>
       )}
@@ -224,7 +261,7 @@ export function SwitchScreen({ s, switchTime, onSkip }: { s: PublicState; switch
         Pásale el celular a <span className="font-display text-on-surface">{memberName(team)}</span>
       </p>
       <Ring value={s.countdown} max={switchTime} size={150} />
-      <p className="text-muted font-semibold"><TeamBadge s={s} teamId={s.activeTeam} /> · {s.itemInTurn} de {s.itemsPerTurn}</p>
+      <p className="text-muted font-semibold"><TeamBadge s={s} teamId={s.activeTeam} /> · Jugador {Math.round(s.itemInTurn / s.perPlayer) + 1} de {Math.ceil(s.itemsPerTurn / s.perPlayer)}</p>
       <button onClick={onSkip} className="btn btn-ghost">Continuar ya <FaArrowRight /></button>
     </div>
   );
@@ -245,13 +282,13 @@ export function ScoreTable({ s }: { s: PublicState }) {
             </span>
             <div className="flex-1 min-w-0">
               <p className="font-display font-semibold text-lg truncate">{t.name}</p>
-              <p className="text-sm text-muted">{t.correct} aciertos</p>
+              <p className="text-sm text-muted">{scoreDetail(s, t)}</p>
             </div>
-            <span className="font-mono font-bold text-2xl tabular-nums">{s.game === 'preguntas' ? `${t.score} pts` : formatTime(t.timeSec)}</span>
+            <span className="font-mono font-bold text-2xl tabular-nums">{scoreLabel(s.game, t)}</span>
           </div>
         );
       })}
-      {s.game !== 'preguntas' && <p className="text-xs text-muted font-semibold mt-1">Gana el equipo con menos tiempo.</p>}
+      {!isScored(s.game) && <p className="text-xs text-muted font-semibold mt-1">Gana el equipo con menos tiempo.</p>}
     </div>
   );
 }
@@ -262,7 +299,7 @@ export function RoundEndScreen({ s, onNext }: { s: PublicState; onNext: () => vo
       <Img3D name="star" float className="w-24 h-24" />
       <h2 className="font-display font-bold text-4xl">Fin de la ronda {s.round}</h2>
       <ScoreTable s={s} />
-      <button onClick={onNext} className="btn btn-primary text-lg !px-10 !py-4">Ronda {s.round + 1} <FaArrowRight /></button>
+      <button onClick={onNext} className="btn btn-primary text-lg !px-10 !py-4">Ronda {s.round + 1}{s.roundCategories[s.round] ? `: ${s.roundCategories[s.round]}` : ''} <FaArrowRight /></button>
     </div>
   );
 }
@@ -302,7 +339,7 @@ export function TurnHeader({ s, onExit, right }: { s: PublicState; onExit: () =>
         <span className={`w-12 h-12 rounded-md ${c.bg} shrink-0`} />
         <div className="min-w-0">
           <p className="font-display font-semibold text-lg truncate">{team?.name} <span className="text-muted font-body text-sm font-semibold">· Ronda {s.round}/{s.totalRounds}</span></p>
-          <p className="text-sm text-muted">Juega <b className="text-on-surface">{memberName(team, s.phase === 'feedback' ? -1 : 0)}</b> · {s.itemInTurn} de {s.itemsPerTurn} listos</p>
+          <p className="text-sm text-muted">Juega <b className="text-on-surface">{memberName(team)}</b> · {Math.min(s.playerItem + (s.phase === 'feedback' ? 0 : 1), s.perPlayer)} de {s.perPlayer}{s.category ? ` · ${s.category}` : ''}</p>
         </div>
       </div>
       <div className="flex items-center gap-3">
