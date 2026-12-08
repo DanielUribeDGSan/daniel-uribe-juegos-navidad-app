@@ -105,7 +105,7 @@ export default function PreguntasDashboard({ onStatus }: { onStatus?: StatusFn }
             <p className="text-muted font-semibold">Contesten desde el celular del equipo</p>
           )}
         </div>
-        {s.phase === 'turn' && <Ring value={s.countdown} max={CFG.itemTime} size={150} stroke={s.countdown <= 5 ? '#FF7A6B' : '#B94BFF'} />}
+        {s.phase === 'turn' && <Ring value={s.countdown} max={CFG.itemTime} size={150} stroke={s.countdown <= 5 ? '#FF7A6B' : '#F6C453'} />}
       </div>
 
       <div className="grid grid-cols-2 gap-4">

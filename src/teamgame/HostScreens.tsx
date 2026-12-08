@@ -5,6 +5,7 @@ import {
   FaPlay, FaTrophy, FaArrowRight, FaRedo, FaQrcode, FaMobileAlt, FaSyncAlt, FaWifi, FaMinus, FaPlus, FaUserCheck,
 } from 'react-icons/fa';
 import { WEB_URL } from '../supabase';
+import { Img3D } from '../components/GameArt';
 import { GameConfig, GameSettings, HostState } from './engine';
 import { Phase, PublicState, TEAM_COLORS, formatTime, memberName, rankTeams } from './protocol';
 
@@ -70,14 +71,14 @@ export const TeamBadge = ({ s, teamId, className = '' }: { s: PublicState; teamI
 };
 
 /** Anillo de cuenta regresiva (mismo estilo que los anillos de calificación). */
-export function Ring({ value, max, size = 160, label, stroke = '#B94BFF' }: { value: number; max: number; size?: number; label?: ReactNode; stroke?: string }) {
+export function Ring({ value, max, size = 160, label, stroke = '#F6C453' }: { value: number; max: number; size?: number; label?: ReactNode; stroke?: string }) {
   const r = 44;
   const c = 2 * Math.PI * r;
   const pct = max > 0 ? Math.max(0, Math.min(1, value / max)) : 0;
   return (
     <div className="relative flex items-center justify-center" style={{ width: size, height: size }}>
       <svg viewBox="0 0 100 100" className="absolute inset-0 -rotate-90" aria-hidden="true">
-        <circle cx="50" cy="50" r={r} stroke="#282A68" strokeWidth="6" fill="none" />
+        <circle cx="50" cy="50" r={r} stroke="rgba(255,255,255,0.14)" strokeWidth="6" fill="none" />
         <circle cx="50" cy="50" r={r} stroke={stroke} strokeWidth="6" strokeLinecap="round" fill="none"
           strokeDasharray={c} strokeDashoffset={c * (1 - pct)} style={{ transition: 'stroke-dashoffset 900ms linear' }} />
       </svg>
@@ -191,7 +192,10 @@ export function PrepScreen({ s, prepTime, onSkip }: { s: PublicState; prepTime: 
           )}
           <button onClick={onSkip} className="btn bg-white text-bg self-start mt-2">Empezar ya <FaArrowRight /></button>
         </div>
-        <div className="bg-bg/40 rounded-full p-2"><Ring value={s.countdown} max={prepTime} size={170} stroke="#FFFFFF" /></div>
+        <div className="relative flex flex-col items-center">
+          <Img3D name="bell" float className="absolute -top-16 -right-6 w-24 h-24" style={{ ['--r' as string]: '14deg' }} />
+          <div className="bg-bg/40 rounded-full p-2"><Ring value={s.countdown} max={prepTime} size={170} stroke="#FFFFFF" /></div>
+        </div>
       </div>
     </div>
   );
@@ -211,8 +215,9 @@ export function SwitchScreen({ s, switchTime, onSkip }: { s: PublicState; switch
           {r.penalty > 0 && ` · +${r.penalty}s`}
         </span>
       )}
-      <div className="flex items-center gap-3 text-5xl text-accent">
-        <FaSyncAlt className="animate-spin" style={{ animationDuration: '3s' }} /><FaMobileAlt />
+      <div className="relative">
+        <Img3D name="phone" float className="w-32 h-32" />
+        <FaSyncAlt className="absolute -right-4 top-2 text-3xl text-gold animate-spin" style={{ animationDuration: '3s' }} />
       </div>
       <h2 className="font-display font-bold text-5xl">Cambio de jugador</h2>
       <p className="text-2xl text-muted font-semibold">
@@ -254,6 +259,7 @@ export function ScoreTable({ s }: { s: PublicState }) {
 export function RoundEndScreen({ s, onNext }: { s: PublicState; onNext: () => void }) {
   return (
     <div className="flex-1 flex flex-col items-center justify-center gap-6 max-w-2xl w-full mx-auto">
+      <Img3D name="star" float className="w-24 h-24" />
       <h2 className="font-display font-bold text-4xl">Fin de la ronda {s.round}</h2>
       <ScoreTable s={s} />
       <button onClick={onNext} className="btn btn-primary text-lg !px-10 !py-4">Ronda {s.round + 1} <FaArrowRight /></button>
@@ -269,8 +275,12 @@ export function FinishedScreen({ s, onAgain, onNewSession }: { s: PublicState; o
   }, []);
   return (
     <div className="flex-1 flex flex-col items-center justify-center gap-6 max-w-2xl w-full mx-auto">
-      <Confetti width={window.innerWidth} height={window.innerHeight} recycle numberOfPieces={250} colors={['#B94BFF', '#E4B5FF', '#FCBB4C', '#E84A27', '#2563EB']} />
-      <span className="w-20 h-20 rounded-full bg-gold/15 text-gold flex items-center justify-center text-4xl"><FaTrophy /></span>
+      <Confetti width={window.innerWidth} height={window.innerHeight} recycle numberOfPieces={250} colors={['#E0383E', '#F6C453', '#FFFFFF', '#1F8452', '#6EE7A0']} />
+      <div className="relative">
+        <Img3D name="trophy" float className="w-36 h-36" />
+        <Img3D name="popper" className="absolute -left-16 bottom-0 w-16 h-16 -rotate-12" />
+        <Img3D name="sparkles" className="absolute -right-14 top-0 w-14 h-14" />
+      </div>
       <h2 className="font-display font-bold text-5xl text-center">¡Ganó {winner?.name}!</h2>
       <ScoreTable s={s} />
       <div className="flex gap-3 z-10">

@@ -5,7 +5,7 @@ import SlotMachine from "./components/SlotMachine";
 import PreguntasDashboard from "./components/preguntas/PreguntasDashboard";
 import MimicaDashboard from "./components/mimica/MimicaDashboard";
 import DibujoDashboard from "./components/dibujo/DibujoDashboard";
-import { GAME_ART, GAME_META, GameTab, LogoMark } from "./components/GameArt";
+import { GAME_META, GameTab, Img3D, LogoMark } from "./components/GameArt";
 import { HostStatus, Ring } from "./teamgame/HostScreens";
 import { TEAM_COLORS } from "./teamgame/protocol";
 import "./App.css";
@@ -24,13 +24,12 @@ function toggleFullscreen() {
 
 function GameCard({ id, active, onClick }: { id: GameTab; active: boolean; onClick: () => void }) {
   const meta = GAME_META[id];
-  const Art = GAME_ART[id];
   return (
     <button
       onClick={onClick}
-      className={`tile ${meta.tile} group relative h-40 p-5 flex flex-col justify-end items-start text-left text-white transition-transform hover:-translate-y-1 ${active ? "ring-2 ring-accent ring-offset-4 ring-offset-bg" : ""}`}
+      className={`tile ${meta.tile} group relative h-44 p-5 flex flex-col justify-end items-start text-left text-white transition-transform hover:-translate-y-1 ${active ? "ring-[3px] ring-gold ring-offset-4 ring-offset-bg" : ""}`}
     >
-      <Art className="absolute -top-3 -right-3 w-28 h-28 drop-shadow-xl transition-transform group-hover:scale-110 group-hover:-rotate-6" />
+      <Img3D name={meta.img} className="absolute -top-1 -right-2 w-32 h-32 transition-transform duration-300 group-hover:scale-110 group-hover:-rotate-6" />
       <span className="w-9 h-9 rounded-full bg-white text-bg flex items-center justify-center mb-3 relative">
         <FaPlay className="text-xs ml-0.5" />
       </span>
@@ -42,11 +41,12 @@ function GameCard({ id, active, onClick }: { id: GameTab; active: boolean; onCli
 
 function DetailPanel({ tab, status }: { tab: GameTab; status: HostStatus | null }) {
   const meta = GAME_META[tab];
-  const Art = GAME_ART[tab];
   return (
     <div className="h-full rounded-xl bg-surface p-6 flex flex-col gap-6 overflow-y-auto custom-scrollbar">
-      <div className={`tile ${meta.tile} h-40 flex items-center justify-center shrink-0`}>
-        <Art className="w-28 h-28 relative drop-shadow-xl" />
+      <div className={`tile ${meta.tile} h-44 flex items-center justify-center shrink-0`}>
+        <Img3D name={meta.img} float className="w-32 h-32" />
+        <Img3D name={meta.extra} className="absolute left-4 bottom-3 w-16 h-16 -rotate-12" />
+        <Img3D name="snowflake" className="absolute right-5 top-4 w-9 h-9 opacity-90" />
       </div>
       <div>
         <h2 className="font-display font-bold text-2xl">{meta.name}</h2>
@@ -63,9 +63,9 @@ function DetailPanel({ tab, status }: { tab: GameTab; status: HostStatus | null 
             <h3 className="font-display font-semibold text-lg">Partida</h3>
             <div className="grid grid-cols-3 gap-2">
               {[
-                { label: "Equipos", value: status.joined, max: status.numTeams, stroke: "#34D399" },
-                { label: "Ronda", value: status.round, max: status.totalRounds, stroke: "#FCBB4C" },
-                { label: "Turno", value: status.itemInTurn, max: status.itemsPerTurn, stroke: "#B94BFF" },
+                { label: "Equipos", value: status.joined, max: status.numTeams, stroke: "#6EE7A0" },
+                { label: "Ronda", value: status.round, max: status.totalRounds, stroke: "#F6C453" },
+                { label: "Turno", value: status.itemInTurn, max: status.itemsPerTurn, stroke: "#E0383E" },
               ].map(r => (
                 <div key={r.label} className="flex flex-col items-center gap-1.5">
                   <Ring value={r.value} max={r.max} size={72} stroke={r.stroke} />
@@ -113,17 +113,18 @@ export default function App() {
   const showCards = tab === "RULETA" || !status || status.phase === "lobby";
 
   return (
-    <div className="grid grid-cols-[100px_1fr_364px] h-screen bg-bg text-on-surface font-body">
+    <div className="relative grid grid-cols-[100px_1fr_364px] h-screen text-on-surface font-body">
+      <div className="snow" aria-hidden="true" />
       {/* Riel izquierdo */}
-      <nav className="p-4 pr-0">
+      <nav className="relative z-10 p-4 pr-0">
         <div className="h-full rounded-xl bg-surface flex flex-col items-center py-6 gap-3">
-          <LogoMark className="w-10 h-10 mb-6" />
+          <LogoMark className="w-12 h-12 mb-6" />
           {TABS.map(({ id, Icon }) => (
             <button
               key={id}
               title={GAME_META[id].name}
               onClick={() => selectTab(id)}
-              className={`w-12 h-12 rounded-md flex items-center justify-center text-lg transition-colors ${tab === id ? "bg-accent/15 text-accent" : "text-muted hover:text-on-surface hover:bg-surface-high"}`}
+              className={`w-12 h-12 rounded-md flex items-center justify-center text-lg transition-colors ${tab === id ? "bg-accent text-white shadow-lg shadow-accent/30" : "text-muted hover:text-on-surface hover:bg-surface-high"}`}
             >
               <Icon />
             </button>
@@ -137,11 +138,25 @@ export default function App() {
       </nav>
 
       {/* Centro */}
-      <main className="overflow-y-auto custom-scrollbar px-8 py-8 flex flex-col gap-7 min-h-0">
-        <header>
-          <h1 className="font-display font-bold text-3xl">¡Hola, familia!</h1>
-          <p className="text-muted font-semibold">Elijan un juego y armen sus equipos</p>
-        </header>
+      <main className="relative z-10 overflow-y-auto custom-scrollbar px-8 py-8 flex flex-col gap-7 min-h-0">
+        {showCards ? (
+          <header className="relative rounded-xl bg-surface overflow-hidden px-8 py-7 min-h-40 flex flex-col justify-center shrink-0">
+            <div className="relative z-10 max-w-md">
+              <p className="text-gold font-semibold text-sm mb-1">Navidad en familia</p>
+              <h1 className="font-display font-bold text-4xl leading-tight">¡Hola, familia!</h1>
+              <p className="text-muted font-semibold mt-1">Elijan un juego, armen sus equipos y que gane el mejor.</p>
+            </div>
+            <Img3D name="tree" className="absolute right-60 -bottom-4 w-36 h-36" />
+            <Img3D name="santa" float className="absolute right-24 top-1/2 -translate-y-1/2 w-36 h-36" style={{ ["--r" as string]: "-6deg" }} />
+            <Img3D name="gift" className="absolute right-4 bottom-2 w-20 h-20 rotate-12" />
+            <Img3D name="star" className="absolute right-[13.5rem] top-3 w-10 h-10" />
+          </header>
+        ) : (
+          <header className="flex items-center gap-3">
+            <Img3D name="tree" className="w-10 h-10" />
+            <h1 className="font-display font-bold text-2xl">{GAME_META[tab].name}</h1>
+          </header>
+        )}
 
         {showCards && (
           <section className="flex flex-col gap-4">
@@ -161,7 +176,7 @@ export default function App() {
       </main>
 
       {/* Panel derecho */}
-      <aside className="p-4 pl-0 min-h-0">
+      <aside className="relative z-10 p-4 pl-0 min-h-0">
         <DetailPanel tab={tab} status={status} />
       </aside>
 

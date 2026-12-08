@@ -1,17 +1,17 @@
 import { useEffect, useRef, useState } from "react";
-import type { IconType } from "react-icons";
-import { FaBell, FaCandyCane, FaGift, FaSnowflake, FaStar, FaTree, FaRedo } from "react-icons/fa";
+import { FaRedo } from "react-icons/fa";
+import { Img3D, Img3DName } from "./GameArt";
 
 // Tragamonedas navideño: 3 rodillos, se detienen uno por uno.
-const SYMBOLS: { Icon: IconType; color: string; name: string }[] = [
-  { Icon: FaGift, color: "text-accent", name: "Regalo" },
-  { Icon: FaTree, color: "text-ok", name: "Árbol" },
-  { Icon: FaStar, color: "text-gold", name: "Estrella" },
-  { Icon: FaBell, color: "text-cat-amber", name: "Campana" },
-  { Icon: FaSnowflake, color: "text-team3-soft", name: "Copo" },
-  { Icon: FaCandyCane, color: "text-bad", name: "Bastón" },
+const SYMBOLS: { img: Img3DName; name: string }[] = [
+  { img: "gift", name: "Regalo" },
+  { img: "tree", name: "Árbol" },
+  { img: "star", name: "Estrella" },
+  { img: "bell", name: "Campana" },
+  { img: "snowman", name: "Muñeco" },
+  { img: "santa", name: "Santa" },
 ];
-const TILES = ["bg-cat-red", "bg-cat-purple", "bg-cat-blue"];
+const TILES = ["bg-cat-red", "bg-cat-purple", "bg-cat-red"];
 const rand = () => Math.floor(Math.random() * SYMBOLS.length);
 
 export default function SlotMachine() {
@@ -46,11 +46,11 @@ export default function SlotMachine() {
     <div className="flex-1 flex flex-col items-center justify-center gap-8">
       <div className="grid grid-cols-3 gap-5 w-full max-w-3xl">
         {reels.map((sym, i) => {
-          const { Icon, color, name } = SYMBOLS[sym];
+          const { img, name } = SYMBOLS[sym];
           return (
             <div key={i} className={`tile ${TILES[i]} aspect-[3/4] flex items-center justify-center`}>
-              <div className={`relative w-3/4 aspect-square rounded-xl bg-white flex flex-col items-center justify-center gap-2 shadow-xl ${spinning[i] ? "blur-[1px] scale-95" : ""} transition-transform`}>
-                <Icon className={`text-7xl ${color}`} />
+              <div className={`relative w-3/4 aspect-square rounded-xl bg-[#FBF6EA] flex flex-col items-center justify-center gap-2 shadow-xl ${spinning[i] ? "blur-[1px] scale-95" : ""} transition-transform`}>
+                <Img3D name={img} className="w-28 h-28" />
                 <span className="text-bg font-display font-semibold text-sm">{name}</span>
               </div>
             </div>
