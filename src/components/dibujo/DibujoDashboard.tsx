@@ -3,10 +3,10 @@ import { DIBUJO_WORDS } from '../../data/dibujo_words';
 import { GameConfig, backToLobby, nextRound, resolveItem, shuffle, skipWait, startGame } from '../../teamgame/engine';
 import { useTeamHost } from '../../teamgame/useTeamHost';
 import {
-  FinishedScreen, PrepScreen, RoundEndScreen, ScoreboardFn, SwitchScreen, TeamBadge, TeamLobby, TurnHeader, useReportScoreboard,
+  FinishedScreen, PrepScreen, Ring, RoundEndScreen, StatusFn, SwitchScreen, TeamLobby, TurnHeader, TurnProgress, useReportStatus,
 } from '../../teamgame/HostScreens';
 import { EV } from '../../teamgame/protocol';
-import { HostWordButtons, WordTurnStats } from '../mimica/MimicaDashboard';
+import { HostWordButtons, TurnClock } from '../mimica/MimicaDashboard';
 
 const WORDS = Array.from(new Set(DIBUJO_WORDS));
 
@@ -27,7 +27,7 @@ const CFG: GameConfig = {
 type Point = { x: number; y: number };
 type Stroke = { color: string; size: number; points: Point[] };
 
-export default function DibujoDashboard({ onScoreboard }: { onScoreboard?: ScoreboardFn }) {
+export default function DibujoDashboard({ onStatus }: { onStatus?: StatusFn }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const itemRef = useRef<number>(-1);
   const strokesRef = useRef<Stroke[]>([]);
@@ -82,7 +82,7 @@ export default function DibujoDashboard({ onScoreboard }: { onScoreboard?: Score
   }, []);
 
   const { state: s, update, newSession } = useTeamHost(CFG, [EV.DRAW, EV.STROKES, EV.CLEAR], onExtra);
-  useReportScoreboard(s, onScoreboard);
+  useReportStatus(s, onStatus);
 
   // Palabra nueva → lienzo limpio
   useEffect(() => {
@@ -99,18 +99,15 @@ export default function DibujoDashboard({ onScoreboard }: { onScoreboard?: Score
   switch (s.phase) {
     case 'lobby':
       content = (
-        <TeamLobby
-          cfg={CFG} s={s} title="Dibujo Extremo" accent="text-pink-400" itemsLabel="Dibujos por turno"
-          onNewSession={newSession}
-          onStart={settings => update(cur => startGame(CFG, cur, { ...settings, category: null }))}
-        />
+        <TeamLobby cfg={CFG} s={s} itemsLabel="Dibujos por turno" onNewSession={newSession}
+          onStart={settings => update(cur => startGame(CFG, cur, { ...settings, category: null }))} />
       );
       break;
     case 'prep':
-      content = <PrepScreen s={s} onSkip={() => update(cur => skipWait(CFG, cur))} />;
+      content = <PrepScreen s={s} prepTime={CFG.prepTime} onSkip={() => update(cur => skipWait(CFG, cur))} />;
       break;
     case 'switch':
-      content = <SwitchScreen s={s} onSkip={() => update(cur => skipWait(CFG, cur))} />;
+      content = <SwitchScreen s={s} switchTime={CFG.switchTime} onSkip={() => update(cur => skipWait(CFG, cur))} />;
       break;
     case 'round_end':
       content = <RoundEndScreen s={s} onNext={() => update(cur => nextRound(CFG, cur))} />;
@@ -120,31 +117,44 @@ export default function DibujoDashboard({ onScoreboard }: { onScoreboard?: Score
       break;
   }
 
+  const validator = s.teams.find(t => t.id === s.validatorTeam);
   return (
-    <div className="w-full h-full flex flex-col">
+    <>
       {content}
       {/* El lienzo siempre está montado para no perder trazos */}
-      <div className={`w-full h-full flex-col p-6 ${playing ? 'flex' : 'hidden'}`}>
-        <TurnHeader s={s} onExit={() => update(backToLobby)} right={<WordTurnStats s={s} />} />
-        <p className="text-lg text-gray-300 font-bold mb-2 text-center">
-          Adivina <TeamBadge s={s} teamId={s.activeTeam} /> · valida <TeamBadge s={s} teamId={s.validatorTeam} />
-          {s.word && <span className="ml-3 tracking-[0.4em] text-white">{s.word.split('').map(ch => (ch === ' ' ? ' ' : '_')).join('')}</span>}
-        </p>
-        {/* Mismo formato 3:4 que el lienzo del celular para que el dibujo no se deforme */}
-        <div className="flex-1 min-h-[360px] mb-4 flex items-center justify-center">
-          <canvas
-            ref={canvasRef}
-            width={900}
-            height={1200}
-            className="bg-white rounded-xl border-4 border-gray-300 pointer-events-none max-w-full max-h-full"
-            style={{ aspectRatio: '3 / 4', height: '100%' }}
-          />
+      <div className={`flex-1 flex-col gap-5 min-h-0 ${playing ? 'flex' : 'hidden'}`}>
+        <TurnHeader s={s} onExit={() => update(backToLobby)} right={<TurnClock s={s} />} />
+        <TurnProgress s={s} />
+        <div className="flex-1 flex gap-6 min-h-[420px]">
+          {/* Mismo formato 3:4 que el lienzo del celular para que el dibujo no se deforme */}
+          <div className="flex-1 flex items-center justify-center min-h-0">
+            <canvas
+              ref={canvasRef}
+              width={900}
+              height={1200}
+              className="bg-white rounded-xl pointer-events-none max-w-full max-h-full"
+              style={{ aspectRatio: '3 / 4', height: '100%' }}
+            />
+          </div>
+          <div className="w-72 shrink-0 flex flex-col gap-4">
+            <div className="tile bg-cat-blue p-5 text-white flex flex-col items-center gap-3">
+              <div className="bg-bg/40 rounded-full p-1.5"><Ring value={s.countdown} max={CFG.itemTime} size={130} stroke={s.countdown <= 10 ? '#FF7A6B' : '#FFFFFF'} /></div>
+              <p className="font-mono font-bold tracking-[0.35em] text-xl text-center">{s.word ? s.word.split('').map(ch => (ch === ' ' ? ' ' : '_')).join('') : ''}</p>
+              <p className="text-sm font-semibold text-center opacity-90">{s.word ? `${s.word.replace(/ /g, '').length} letras` : ''}</p>
+            </div>
+            <div className="bg-surface-high rounded-lg p-4 text-sm font-semibold text-muted flex flex-col gap-1">
+              <span>Adivina: <b className="text-on-surface">{s.teams.find(t => t.id === s.activeTeam)?.name}</b></span>
+              <span>Valida: <b className="text-on-surface">{validator?.name}</b></span>
+            </div>
+            <div className="mt-auto flex flex-col gap-2">
+              <HostWordButtons
+                onCorrect={() => update(cur => resolveItem(CFG, cur, 'correct'))}
+                onPass={() => update(cur => resolveItem(CFG, cur, 'pass'))}
+              />
+            </div>
+          </div>
         </div>
-        <HostWordButtons
-          onCorrect={() => update(cur => resolveItem(CFG, cur, 'correct'))}
-          onPass={() => update(cur => resolveItem(CFG, cur, 'pass'))}
-        />
       </div>
-    </div>
+    </>
   );
 }

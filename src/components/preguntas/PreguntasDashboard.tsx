@@ -1,12 +1,12 @@
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
+import { FaForward } from 'react-icons/fa';
+import { BsTriangleFill, BsDiamondFill, BsCircleFill, BsSquareFill } from 'react-icons/bs';
 import { QUESTION_CATEGORIES, Question } from '../../data/questions';
 import { GameConfig, backToLobby, nextRound, resolveItem, shuffle, skipWait, startGame } from '../../teamgame/engine';
 import { useTeamHost } from '../../teamgame/useTeamHost';
 import {
-  FinishedScreen, PrepScreen, RoundEndScreen, ScoreboardFn, SwitchScreen, TeamLobby, TurnHeader, useReportScoreboard,
+  FinishedScreen, PrepScreen, Ring, RoundEndScreen, StatusFn, SwitchScreen, TeamLobby, TurnHeader, TurnProgress, useReportStatus,
 } from '../../teamgame/HostScreens';
-import { FaHourglassHalf } from 'react-icons/fa';
-import { BsTriangleFill, BsDiamondFill, BsCircleFill, BsSquareFill } from 'react-icons/bs';
 
 const CATEGORIES = Object.keys(QUESTION_CATEGORIES);
 const ALL: { cat: string; q: Question }[] = CATEGORIES.flatMap(cat => QUESTION_CATEGORIES[cat].map(q => ({ cat, q })));
@@ -38,105 +38,89 @@ const CFG: GameConfig = {
   },
 };
 
-const COLORS = [
-  { bg: 'bg-red-500', border: 'border-red-700', Icon: BsTriangleFill, text: 'text-white' },
-  { bg: 'bg-blue-500', border: 'border-blue-700', Icon: BsDiamondFill, text: 'text-white' },
-  { bg: 'bg-yellow-500', border: 'border-yellow-700', Icon: BsCircleFill, text: 'text-black' },
-  { bg: 'bg-green-500', border: 'border-green-700', Icon: BsSquareFill, text: 'text-white' },
+// Mismos colores que las tarjetas de categoría
+const OPTIONS = [
+  { bg: 'bg-cat-red', Icon: BsTriangleFill },
+  { bg: 'bg-cat-purple', Icon: BsDiamondFill },
+  { bg: 'bg-cat-blue', Icon: BsCircleFill },
+  { bg: 'bg-cat-amber', Icon: BsSquareFill },
 ];
 
-export default function PreguntasDashboard({ onScoreboard }: { onScoreboard?: ScoreboardFn }) {
+export default function PreguntasDashboard({ onStatus }: { onStatus?: StatusFn }) {
   const { state: s, update, newSession } = useTeamHost(CFG);
   const [category, setCategory] = useState<string>(s.category ?? CATEGORIES[0]);
-  useReportScoreboard(s, onScoreboard);
+  useReportStatus(s, onStatus);
 
-  const content = useMemo(() => {
-    switch (s.phase) {
-      case 'lobby':
-        return (
-          <TeamLobby
-            cfg={CFG}
-            s={s}
-            title="Voodoo Trivia por equipos"
-            accent="text-orange-400"
-            itemsLabel="Preguntas por turno"
-            onNewSession={newSession}
-            onStart={settings => update(cur => startGame(CFG, cur, { ...settings, category }))}
-            extraSettings={
-              <div className="flex flex-col items-center bg-black/30 rounded-xl px-4 py-2 border border-white/10">
-                <span className="text-[11px] uppercase font-bold text-gray-400 tracking-wider">Categoría</span>
-                <select
-                  value={category}
-                  onChange={e => setCategory(e.target.value)}
-                  className="mt-1 bg-[#111219] text-white font-black text-lg rounded-lg px-3 py-1 border border-white/20"
-                >
-                  {[...CATEGORIES, MIX].map(c => <option key={c} value={c}>{c}</option>)}
-                </select>
-              </div>
-            }
-          />
-        );
-      case 'prep':
-        return <PrepScreen s={s} onSkip={() => update(cur => skipWait(CFG, cur))} />;
-      case 'switch':
-        return <SwitchScreen s={s} onSkip={() => update(cur => skipWait(CFG, cur))} />;
-      case 'round_end':
-        return <RoundEndScreen s={s} onNext={() => update(cur => nextRound(CFG, cur))} />;
-      case 'finished':
-        return <FinishedScreen s={s} onAgain={() => update(backToLobby)} onNewSession={newSession} />;
-      case 'turn':
-      case 'feedback': {
-        const q = s.question;
-        const r = s.phase === 'feedback' ? s.result : null;
-        return (
-          <div className="w-full h-full flex flex-col p-6">
-            <TurnHeader
-              s={s}
-              onExit={() => update(backToLobby)}
-              right={
-                s.phase === 'turn' ? (
-                  <>
-                    <span className={`text-4xl font-black ${s.countdown <= 5 ? 'text-red-500 animate-pulse' : 'text-white'} flex items-center gap-2`}><FaHourglassHalf className="text-3xl" /> {s.countdown}s</span>
-                    <button onClick={() => update(cur => resolveItem(CFG, cur, 'skip'))} className="bg-white/10 text-gray-200 font-bold px-4 py-2 rounded-xl hover:bg-white/20">
-                      Saltar
-                    </button>
-                  </>
-                ) : null
-              }
-            />
-            <div className="bg-[#20222f] p-8 rounded-2xl border border-white/10 shadow-xl mb-6 flex-1 flex flex-col items-center justify-center text-center">
-              <h3 className="text-4xl font-black text-white leading-snug">{q?.text}</h3>
-              {r && (
-                <p className={`mt-6 text-4xl font-black uppercase ${r.correct ? 'text-green-400' : 'text-red-400'}`}>
-                  {r.correct ? `¡Correcto! +${r.points}` : r.kind === 'timeout' ? '¡Se acabó el tiempo!' : r.kind === 'skip' ? 'Pregunta saltada' : 'Incorrecto'}
-                </p>
-              )}
-              {!r && <p className="mt-4 text-gray-400 font-bold">Contesten desde el celular del equipo</p>}
+  switch (s.phase) {
+    case 'lobby':
+      return (
+        <TeamLobby
+          cfg={CFG} s={s} itemsLabel="Preguntas por turno" onNewSession={newSession}
+          onStart={settings => update(cur => startGame(CFG, cur, { ...settings, category }))}
+          extraSettings={
+            <div className="flex flex-wrap gap-2">
+              {[...CATEGORIES, MIX].map(c => (
+                <button key={c} onClick={() => setCategory(c)}
+                  className={`px-4 py-2 rounded-full text-sm font-semibold transition-colors ${category === c ? 'bg-accent text-white' : 'bg-surface-high text-muted hover:text-on-surface'}`}>
+                  {c}
+                </button>
+              ))}
             </div>
-            <div className="grid grid-cols-2 gap-4 h-44">
-              {q?.options.map((opt, idx) => {
-                const dim = r && idx !== r.correctIdx;
-                const chosenWrong = r && idx === r.chosen && !r.correct;
-                return (
-                  <div
-                    key={idx}
-                    className={`${COLORS[idx].bg} ${COLORS[idx].border} border-b-8 rounded-xl flex items-center p-5 shadow-lg relative overflow-hidden transition-all ${dim ? 'opacity-30' : ''} ${chosenWrong ? 'ring-8 ring-red-600 opacity-60' : ''} ${r && idx === r.correctIdx ? 'ring-8 ring-white scale-105' : ''}`}
-                  >
-                    {(() => { const Icon = COLORS[idx].Icon; return <Icon className={`text-4xl mr-4 shrink-0 drop-shadow-md ${COLORS[idx].text}`} />; })()}
-                    <span className={`text-3xl font-black ${COLORS[idx].text} drop-shadow-md`}>{opt}</span>
-                  </div>
-                );
-              })}
-            </div>
-          </div>
-        );
-      }
-    }
-  }, [s, update, newSession, category]);
+          }
+        />
+      );
+    case 'prep':
+      return <PrepScreen s={s} prepTime={CFG.prepTime} onSkip={() => update(cur => skipWait(CFG, cur))} />;
+    case 'switch':
+      return <SwitchScreen s={s} switchTime={CFG.switchTime} onSkip={() => update(cur => skipWait(CFG, cur))} />;
+    case 'round_end':
+      return <RoundEndScreen s={s} onNext={() => update(cur => nextRound(CFG, cur))} />;
+    case 'finished':
+      return <FinishedScreen s={s} onAgain={() => update(backToLobby)} onNewSession={newSession} />;
+  }
 
+  // turn / feedback
+  const q = s.question;
+  const r = s.phase === 'feedback' ? s.result : null;
   return (
-    <div className="w-full h-full flex flex-col">
-      {content}
+    <div className="flex-1 flex flex-col gap-5 min-h-0">
+      <TurnHeader
+        s={s}
+        onExit={() => update(backToLobby)}
+        right={s.phase === 'turn' && (
+          <button onClick={() => update(cur => resolveItem(CFG, cur, 'skip'))} className="btn btn-ghost !py-2 !px-4 text-sm"><FaForward /> Saltar</button>
+        )}
+      />
+      <TurnProgress s={s} />
+
+      <div className="flex-1 flex items-center gap-8 bg-surface-high rounded-xl p-8 min-h-0">
+        <div className="flex-1 flex flex-col gap-4">
+          <span className="text-sm font-semibold text-accent-soft">{s.category === MIX ? 'Pregunta' : s.category}</span>
+          <h3 className="font-display font-bold text-4xl leading-tight">{q?.text}</h3>
+          {r ? (
+            <span className={`self-start px-4 py-1.5 rounded-full font-display font-semibold text-xl ${r.correct ? 'bg-ok/15 text-ok' : 'bg-bad/15 text-bad'}`}>
+              {r.correct ? `¡Correcto! +${r.points}` : r.kind === 'timeout' ? 'Se acabó el tiempo' : r.kind === 'skip' ? 'Pregunta saltada' : 'Incorrecto'}
+            </span>
+          ) : (
+            <p className="text-muted font-semibold">Contesten desde el celular del equipo</p>
+          )}
+        </div>
+        {s.phase === 'turn' && <Ring value={s.countdown} max={CFG.itemTime} size={150} stroke={s.countdown <= 5 ? '#FF7A6B' : '#B94BFF'} />}
+      </div>
+
+      <div className="grid grid-cols-2 gap-4">
+        {q?.options.map((opt, idx) => {
+          const { bg, Icon } = OPTIONS[idx];
+          const isRight = r && idx === r.correctIdx;
+          const isWrongPick = r && idx === r.chosen && !r.correct;
+          return (
+            <div key={idx} className={`tile ${bg} flex items-center gap-4 p-5 min-h-24 transition-all duration-300 ${r && !isRight ? 'opacity-30' : ''} ${isRight ? 'ring-4 ring-white scale-[1.02]' : ''} ${isWrongPick ? 'ring-4 ring-bad' : ''}`}>
+              <span className="w-12 h-12 rounded-full bg-white text-bg flex items-center justify-center shrink-0"><Icon /></span>
+              <span className="font-display font-semibold text-2xl text-white">{opt}</span>
+            </div>
+          );
+        })}
+      </div>
     </div>
   );
 }
