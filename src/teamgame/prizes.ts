@@ -6,6 +6,7 @@
  * (o desde la pantalla) un número al azar de los paquetes que quedan y va por él.
  */
 import { useSyncExternalStore } from 'react';
+import { llave } from '../data/modo';
 import { GameKind, PrizeView, PublicState, RoundStat, roundStat, teamWorth } from './protocol';
 
 export const COIN = 10;
@@ -27,7 +28,7 @@ export interface PrizeStore {
   draws: Draws; // juego → ronda → equipo → número (0 = se saltó el premio)
 }
 
-const KEY = 'tg_prizes';
+const KEY = llave('tg_prizes');
 
 const GAME_NAME: Record<GameKind, string> = {
   preguntas: 'Preguntas', mimica: 'Mímica', dibujo: 'Dibujo', precio: 'Atínale al precio', subasta: 'Subasta', encuesta: 'La Encuesta',

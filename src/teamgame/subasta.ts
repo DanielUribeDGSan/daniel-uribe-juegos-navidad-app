@@ -5,7 +5,11 @@
 // tiempo desde su celular; cada puja reinicia el reloj. Cuando se acaba el tiempo, el que pujó más
 // paga su puja (ese dinero ya no lo puede usar) y se revela todo lo que había adentro.
 // Gana el equipo con más dinero al final: lo que le sobró + el valor de lo que ganó.
-import DATA from '../data/subasta_units.json';
+import REAL from '../data/subasta_units.json';
+import { MODO_PRUEBA } from '../data/modo';
+import { PRUEBA_SUBASTA } from '../data/prueba';
+
+const DATA = MODO_PRUEBA ? PRUEBA_SUBASTA : REAL;
 import { ActionPayload, AuctionItemView, MAX_TEAMS, PublicState, addRound } from './protocol';
 import { emptyTeam, mapTeam, migrateTeams, shuffle } from './engine';
 import type { HostLogic } from './useTeamHost';

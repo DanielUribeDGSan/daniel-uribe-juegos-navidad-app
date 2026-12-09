@@ -1,6 +1,9 @@
 // Palabras de Mímica por categoría: cosas comunes que casi cualquiera puede actuar y adivinar.
 // Las primeras 4 categorías son las rondas por defecto.
-export const MIMICA_CATEGORIES: Record<string, string[]> = {
+import { MODO_PRUEBA } from './modo';
+import { PRUEBA_MIMICA } from './prueba';
+
+export const MIMICA_CATEGORIES: Record<string, string[]> = MODO_PRUEBA ? PRUEBA_MIMICA : {
   'Animales': [
     'Perro', 'Gato', 'Elefante', 'Mono', 'Serpiente', 'León', 'Pingüino', 'Rana', 'Canguro', 'Caballo',
     'Pájaro', 'Oso', 'Delfín', 'Tigre', 'Vaca', 'Cerdo', 'Oveja', 'Ratón', 'Cocodrilo', 'Tiburón',

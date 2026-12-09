@@ -10,6 +10,7 @@ import { supabase, WEB_URL } from '../../supabase';
 import { sfx } from '../../teamgame/sfx';
 import { FOTO_BUCKET, FOTO_EV, fotoChannel } from './fotoProtocol';
 import type { FotoPhase, FotoState, FotoSubmission } from './fotoProtocol';
+import { llave } from '../../data/modo';
 import { hasAI, judgePhotos } from './fotoAI';
 
 type Place = { id: string; place: number; reason: string };
@@ -21,7 +22,7 @@ interface HostData {
   result: { places: Place[]; comment: string } | null;
 }
 
-const KEY = 'foto_host_v1';
+const KEY = llave('foto_host_v1');
 const newSession = () => Math.random().toString(36).slice(2, 10);
 const fresh = (): HostData => ({ sessionId: newSession(), phase: 'open', photos: [], removed: [], result: null });
 

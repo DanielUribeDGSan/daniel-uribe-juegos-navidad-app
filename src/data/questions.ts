@@ -1,4 +1,6 @@
 import { CULTURA_GENERAL, ENTRETENIMIENTO, MEXICO, NAVIDAD } from './questions_extra';
+import { MODO_PRUEBA } from './modo';
+import { PRUEBA_PREGUNTAS } from './prueba';
 
 export type Question = {
   question: string;
@@ -95,7 +97,7 @@ export const QUESTION_CATEGORIES: Record<string, Question[]> = {
 };
 
 /** Categorías en el orden del juego: las primeras 4 son las rondas por defecto. */
-export const PREGUNTAS_CATEGORIES: Record<string, Question[]> = {
+export const PREGUNTAS_CATEGORIES: Record<string, Question[]> = MODO_PRUEBA ? PRUEBA_PREGUNTAS : {
   'Navidad': NAVIDAD,
   'Cultura general': [...CULTURA_GENERAL, ...QUESTION_CATEGORIES['Generales']],
   'México': MEXICO,

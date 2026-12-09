@@ -1,6 +1,9 @@
 // Palabras de Dibujo por categoría: cosas fáciles de dibujar y de adivinar.
 // Las primeras 4 categorías son las rondas por defecto.
-export const DIBUJO_CATEGORIES: Record<string, string[]> = {
+import { MODO_PRUEBA } from './modo';
+import { PRUEBA_DIBUJO } from './prueba';
+
+export const DIBUJO_CATEGORIES: Record<string, string[]> = MODO_PRUEBA ? PRUEBA_DIBUJO : {
   'Animales': [
     'Perro', 'Gato', 'Pez', 'Pájaro', 'Serpiente', 'Tortuga', 'Elefante', 'Jirafa', 'León', 'Tigre',
     'Oso', 'Mariposa', 'Caracol', 'Araña', 'Abeja', 'Hormiga', 'Ratón', 'Conejo', 'Vaca', 'Cerdo',

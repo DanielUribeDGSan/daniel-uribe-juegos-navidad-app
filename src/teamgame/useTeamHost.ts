@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { RealtimeChannel } from '@supabase/supabase-js';
 import { supabase } from '../supabase';
+import { llave } from '../data/modo';
 import { ActionPayload, EV, GameKind, HelloPayload, JoinPayload, PublicState, channelName } from './protocol';
 import {
   GameConfig, HostState, applyAction, initialState, joinTeam, migrate, randomSessionId, tick, toPublic,
@@ -35,7 +36,7 @@ const engineLogic = (cfg: GameConfig): HostLogic<HostState> => {
   return l;
 };
 
-const storageKey = (game: GameKind) => `tg_host_${game}`;
+const storageKey = (game: GameKind) => llave(`tg_host_${game}`);
 
 function load<S extends PublicState>(logic: HostLogic<S>): S {
   try {

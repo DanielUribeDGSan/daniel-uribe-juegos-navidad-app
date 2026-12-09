@@ -13,6 +13,7 @@ import { GAME_META, GameTab, Img3D, LogoMark } from "./components/GameArt";
 import { HostStatus, Ring } from "./teamgame/HostScreens";
 import { TEAM_COLORS } from "./teamgame/protocol";
 import { PrizeSetup, PrizeTable } from "./teamgame/PrizeBox";
+import { MODO_PRUEBA } from "./data/modo";
 import "./App.css";
 
 const TABS: { id: GameTab; Icon: IconType }[] = [
@@ -149,6 +150,11 @@ export default function App() {
   return (
     <div className="relative grid grid-cols-[100px_1fr_364px] h-screen text-on-surface font-body">
       <div className="snow" aria-hidden="true" />
+      {MODO_PRUEBA && (
+        <div className="fixed top-2 left-1/2 -translate-x-1/2 z-50 rounded-full bg-gold text-bg font-bold text-sm px-4 py-1 shadow-lg pointer-events-none">
+          🧪 MODO PRUEBA · datos de prueba (cámbialo en src/data/modo.ts)
+        </div>
+      )}
       {/* Riel izquierdo */}
       <nav className="relative z-10 p-4 pr-0">
         <div className="h-full rounded-xl bg-surface flex flex-col items-center py-6 gap-3">

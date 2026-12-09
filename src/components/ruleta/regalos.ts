@@ -1,6 +1,9 @@
 // Datos de la ruleta de regalos: invitados y regalos (12 y 12).
 
-export const INVITADOS: string[] = [
+import { MODO_PRUEBA, llave } from '../../data/modo';
+import { PRUEBA_INVITADOS, PRUEBA_REGALOS } from '../../data/prueba';
+
+const INVITADOS_REALES: string[] = [
   'Daniel Uribe',
   'Claudia Uribe',
   'Rodrigo Calderon',
@@ -19,7 +22,7 @@ export type Regalo = { id: string; name: string; img: string };
 
 const img = (f: string) => `/assets/regalos/${f}`;
 
-export const REGALOS: Regalo[] = [
+const REGALOS_REALES: Regalo[] = [
   { id: 'alcancia-1', name: 'Alcancía', img: img('alcancia.jpg') },
   { id: 'alcancia-2', name: 'Alcancía', img: img('alcancia.jpg') },
   { id: 'alexa', name: 'Alexa Auto', img: img('alexa-auto.jpg') },
@@ -34,14 +37,17 @@ export const REGALOS: Regalo[] = [
   { id: 'galletas-2', name: 'Galletas', img: img('galletas.jpg') },
 ];
 
+export const INVITADOS: string[] = MODO_PRUEBA ? PRUEBA_INVITADOS : INVITADOS_REALES;
+export const REGALOS: Regalo[] = MODO_PRUEBA ? PRUEBA_REGALOS : REGALOS_REALES;
+
 /** giftId -> nombre del ganador, en el orden en que se sortearon. */
 export type Asignaciones = { giftId: string; winner: string }[];
 
-const KEY = 'ruleta-regalos-v1';
+const KEY = llave('ruleta-regalos-v1');
 
 // Cambiar este valor borra una vez los sorteos guardados (p. ej. después de hacer pruebas).
 const RESET = '2026-12-09-pruebas';
-const RESET_KEY = 'ruleta-regalos-reset';
+const RESET_KEY = llave('ruleta-regalos-reset');
 
 export function loadAsignaciones(): Asignaciones {
   try {

@@ -5,7 +5,10 @@
 export type BoardRow = [text: string, points: number, aliases?: string];
 export interface BoardDef { q: string; a: BoardRow[] }
 
-export const BOARDS: BoardDef[] = [
+import { MODO_PRUEBA } from './modo';
+import { PRUEBA_ENCUESTA } from './prueba';
+
+export const BOARDS: BoardDef[] = MODO_PRUEBA ? PRUEBA_ENCUESTA : [
   { q: 'Algo que no puede faltar en una cena de Navidad', a: [
     ['Pavo', 30, 'guajolote'], ['Bacalao', 18], ['Romeritos', 14], ['Pierna', 12, 'pierna de cerdo|lomo'],
     ['Ponche', 9], ['Ensalada de manzana', 7, 'ensalada'], ['Vino', 5, 'sidra|champaña'],

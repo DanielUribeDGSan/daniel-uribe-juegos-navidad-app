@@ -1,6 +1,8 @@
 import { FaForward } from 'react-icons/fa';
 import DATA from '../../data/precio_items.json';
 import IMAGES from '../../data/precio_images.json';
+import { MODO_PRUEBA } from '../../data/modo';
+import { PRUEBA_PRECIO } from '../../data/prueba';
 import { GameConfig, backToLobby, nextRound, resolveItem, skipWait, startGame } from '../../teamgame/engine';
 import { useTeamHost } from '../../teamgame/useTeamHost';
 import {
@@ -15,7 +17,7 @@ type Row = [name: string, unit: string, price: number, wiki: string];
 const slugify = (s: string) =>
   s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 
-const TABLE = DATA as unknown as Record<string, Row[]>;
+const TABLE = (MODO_PRUEBA ? PRUEBA_PRECIO : DATA) as unknown as Record<string, Row[]>;
 const PHOTOS = IMAGES as Record<string, string>;
 const CATEGORIES = Object.keys(TABLE).filter(k => !k.startsWith('_'));
 const ALL = CATEGORIES.flatMap(cat => TABLE[cat].map(([name, unit, price]) => ({
