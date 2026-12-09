@@ -164,8 +164,66 @@
 @keyframes pop-in { from { opacity: 0; transform: translateY(14px) scale(.92); } to { opacity: 1; transform: none; } }
 .bid-flash { animation: bid-flash .6s ease-out; }
 @keyframes bid-flash { from { transform: scale(1.15); color: #F6C453; } to { transform: none; } }
+/* La Encuesta: tablero con foquitos navideños */
+.feud-board {
+  flex: 1;
+  border-radius: var(--radius-xl);
+  padding: 22px 24px 26px;
+  background: radial-gradient(120% 90% at 50% 0%, #1D5238 0%, #0E2D1C 60%, #081B11 100%);
+  box-shadow: inset 0 0 0 4px #C88A1C, inset 0 0 0 10px #0B2415, 0 18px 40px rgba(0, 0, 0, .35);
+  overflow: hidden;
+}
+.feud-board::before {
+  content: ""; position: absolute; inset: 4px; border-radius: inherit; pointer-events: none;
+  background:
+    radial-gradient(circle, #FFE08A 0 3px, transparent 4px) 0 0 / 28px 10px repeat-x,
+    radial-gradient(circle, #FF8F86 0 3px, transparent 4px) 14px 100% / 28px 10px repeat-x;
+  animation: feud-lights 1.2s steps(2) infinite;
+}
+@keyframes feud-lights { 50% { filter: hue-rotate(140deg) brightness(1.2); } }
+.feud-tile { position: relative; height: 64px; perspective: 900px; border: 0; padding: 0; background: none; color: inherit; text-align: left; }
+.feud-face {
+  position: absolute; inset: 0; border-radius: 12px; display: flex; align-items: center; gap: 12px; padding: 0 16px;
+  backface-visibility: hidden; transition: transform .7s cubic-bezier(.3, .9, .3, 1.15); transition-delay: var(--d, 0s);
+}
+.feud-front {
+  justify-content: center;
+  background: linear-gradient(180deg, #B9262C, #7E1A1F);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .25), inset 0 -3px 0 rgba(0, 0, 0, .25);
+}
+.feud-num {
+  min-width: 48px; height: 40px; padding: 0 12px; border-radius: 999px; display: flex; align-items: center; justify-content: center;
+  background: #0E2D1C; color: #F6C453; font-family: var(--font-mono, monospace); font-weight: 700; font-size: 1.5rem;
+  box-shadow: inset 0 0 0 2px #C88A1C;
+}
+.feud-back {
+  transform: rotateX(180deg);
+  background: linear-gradient(180deg, #FFFDF6, #F1E7CF); color: #12301F;
+  font-family: Rubik, sans-serif; font-weight: 700; font-size: clamp(.95rem, 1.35vw, 1.45rem); line-height: 1.1; text-transform: uppercase; letter-spacing: .01em;
+}
+.feud-back > span:first-child { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; white-space: normal; }
+.feud-back.is-unclaimed { background: linear-gradient(180deg, #D9D2C0, #BFB7A3); color: #3A4A40; }
+.feud-points {
+  min-width: 58px; padding: 4px 10px; border-radius: 8px; text-align: center;
+  background: #12301F; color: #F6C453; font-family: var(--font-mono, monospace); font-size: 1.5rem;
+}
+.feud-tile.is-open .feud-front { transform: rotateX(-180deg); }
+.feud-tile.is-open .feud-back { transform: rotateX(0deg); }
+.feud-tile.can-pick { cursor: pointer; }
+.feud-tile.can-pick:hover .feud-front { filter: brightness(1.15); }
+.strike-overlay {
+  position: absolute; inset: 0; z-index: 10; display: flex; align-items: center; justify-content: center; gap: 28px;
+  pointer-events: none; animation: strike-life 1.8s ease forwards;
+}
+.strike-x {
+  font-size: 11rem; line-height: 1; color: #FF3B30;
+  filter: drop-shadow(0 0 18px rgba(255, 59, 48, .8)) drop-shadow(0 10px 20px rgba(0, 0, 0, .6));
+  animation: strike-in .35s cubic-bezier(.2, .9, .3, 1.4);
+}
+@keyframes strike-in { from { transform: scale(2.2) rotate(-12deg); opacity: 0; } to { transform: none; opacity: 1; } }
+@keyframes strike-life { 0%, 70% { opacity: 1; } 100% { opacity: 0; } }
 @media (prefers-reduced-motion: reduce) {
-  .snow, .snow::before, .snow::after, .float, .bid-flash { animation: none; }
+  .snow, .snow::before, .snow::after, .float, .bid-flash { animation: none; } .feud-board::before { animation: none; }
   .door { display: none; }
   .pop-in { animation-duration: .01s; }
 }

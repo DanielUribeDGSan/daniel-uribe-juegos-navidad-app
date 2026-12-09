@@ -1,5 +1,5 @@
 import { useCallback, useState } from "react";
-import { FaExpand, FaPlay, FaQuestion, FaTheaterMasks, FaPaintBrush, FaDice, FaTags, FaWarehouse } from "react-icons/fa";
+import { FaExpand, FaPlay, FaQuestion, FaTheaterMasks, FaPaintBrush, FaDice, FaTags, FaWarehouse, FaPoll } from "react-icons/fa";
 import type { IconType } from "react-icons";
 import SlotMachine from "./components/SlotMachine";
 import PreguntasDashboard from "./components/preguntas/PreguntasDashboard";
@@ -7,6 +7,7 @@ import MimicaDashboard from "./components/mimica/MimicaDashboard";
 import DibujoDashboard from "./components/dibujo/DibujoDashboard";
 import PrecioDashboard from "./components/precio/PrecioDashboard";
 import SubastaDashboard from "./components/subasta/SubastaDashboard";
+import EncuestaDashboard from "./components/encuesta/EncuestaDashboard";
 import { GAME_META, GameTab, Img3D, LogoMark } from "./components/GameArt";
 import { HostStatus, Ring } from "./teamgame/HostScreens";
 import { TEAM_COLORS } from "./teamgame/protocol";
@@ -18,6 +19,7 @@ const TABS: { id: GameTab; Icon: IconType }[] = [
   { id: "DIBUJO", Icon: FaPaintBrush },
   { id: "PRECIO", Icon: FaTags },
   { id: "SUBASTA", Icon: FaWarehouse },
+  { id: "ENCUESTA", Icon: FaPoll },
   { id: "RULETA", Icon: FaDice },
 ];
 
@@ -177,6 +179,7 @@ export default function App() {
           {tab === "DIBUJO" && <DibujoDashboard onStatus={onStatus} />}
           {tab === "PRECIO" && <PrecioDashboard onStatus={onStatus} />}
           {tab === "SUBASTA" && <SubastaDashboard onStatus={onStatus} />}
+          {tab === "ENCUESTA" && <EncuestaDashboard onStatus={onStatus} />}
           {tab === "RULETA" && <SlotMachine />}
         </section>
       </main>

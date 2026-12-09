@@ -9,7 +9,8 @@ export default defineConfig(async () => ({
   plugins: [react()],
 
   // Usa los mismos nombres de variables que la web (Astro): PUBLIC_*
-  envPrefix: ["VITE_", "PUBLIC_"],
+  // OPEN_IA*: llave y modelos de OpenAI para La Encuesta (solo la app de escritorio; la web no la usa)
+  envPrefix: ["VITE_", "PUBLIC_", "OPEN_IA"],
 
   // Vite options tailored for Tauri development and only applied in `tauri dev` or `tauri build`
   //

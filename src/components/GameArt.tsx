@@ -1,7 +1,7 @@
 // Ilustraciones 3D navideñas (Microsoft Fluent 3D, licencia MIT) guardadas en public/assets/3d.
 import type { CSSProperties, ReactElement } from 'react';
 
-export type GameTab = 'PREGUNTAS' | 'MIMICA' | 'DIBUJO' | 'PRECIO' | 'SUBASTA' | 'RULETA';
+export type GameTab = 'PREGUNTAS' | 'MIMICA' | 'DIBUJO' | 'PRECIO' | 'SUBASTA' | 'ENCUESTA' | 'RULETA';
 
 export type Img3DName =
   | 'bell' | 'candle' | 'cart' | 'key' | 'moneybag' | 'package' | 'cookie' | 'crayon' | 'deer' | 'gift' | 'masks' | 'palette' | 'phone' | 'popper' | 'question'
@@ -56,6 +56,14 @@ export const GAME_META: Record<GameTab, { name: string; tile: string; about: str
     extra: 'key',
     about: 'Se abre un almacén: se ven algunas cosas y el resto viene en cajas cerradas. Cada equipo puja desde su celular con su dinero (lo que gasten ya no regresa). Al cerrar la subasta se revela todo y cuánto vale. Gana el equipo que termine con más dinero, contando lo que vale lo que compró.',
   },
+  ENCUESTA: {
+    name: 'La Encuesta',
+    tile: 'bg-cat-red',
+    subtitle: 'Le preguntamos a 100 personas',
+    img: 'bell',
+    extra: 'star',
+    about: 'Dos equipos adivinan las 7 respuestas más populares de una encuesta. Uno de cada equipo pasa al frente y el primero que toca el botón en su celular contesta; quien gane decide si juega o pasa. Contestan uno por uno manteniendo presionado el botón y diciendo su respuesta en voz alta: la IA revisa si está en el tablero. Con 3 tachas el otro equipo puede robarse los puntos. 2 rondas de 4 tableros; la segunda vale doble.',
+  },
   RULETA: {
     name: 'Ruleta',
     tile: 'bg-cat-pine',
@@ -73,6 +81,7 @@ export const MimicaArt = art('masks');
 export const DibujoArt = art('palette');
 export const PrecioArt = art('moneybag');
 export const SubastaArt = art('package');
+export const EncuestaArt = art('bell');
 export const RuletaArt = art('slot');
 
 export const GAME_ART: Record<GameTab, (p: { className?: string }) => ReactElement> = {
@@ -81,6 +90,7 @@ export const GAME_ART: Record<GameTab, (p: { className?: string }) => ReactEleme
   DIBUJO: DibujoArt,
   PRECIO: PrecioArt,
   SUBASTA: SubastaArt,
+  ENCUESTA: EncuestaArt,
   RULETA: RuletaArt,
 };
 
