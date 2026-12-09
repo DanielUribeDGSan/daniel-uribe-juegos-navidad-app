@@ -9,7 +9,7 @@ import { Img3D } from '../components/GameArt';
 import { GameConfig, GameSettings, HostState, defaultRoundCategories } from './engine';
 import {
   GameKind, Phase, PublicState, RoundStat, TEAM_COLORS, TeamState, formatMoney, formatTime, memberCount, memberName, rankTeams,
-  roundStat, scoreLabel, signedMoney, teamProfit, winnersOf,
+  roundStat, scoreLabel, signedMoney, teamProfit, winnersOf, isSimultaneous,
 } from './protocol';
 import { compareRound, roundWinners } from './prizes';
 import { PrizeBox, usePrizeGate } from './PrizeBox';
@@ -41,14 +41,14 @@ export const scoreDetail = (s: PublicState, t: TeamState) => {
     case 'mimica': case 'dibujo': return `${t.correct} adivinadas · ${formatTime(t.timeSec)}`;
     case 'preguntas': return `${t.correct} correctas · contestaron en ${t.timeSec} s`;
     case 'precio': return `Qué tan cerca quedaron · contestaron en ${t.timeSec} s`;
-    case 'encuesta': return `${t.correct} respuestas destapadas`;
+    case 'encuesta': return `${t.correct} tableros ganados · ${t.score} puntos`;
     default: return `${t.correct} aciertos`;
   }
 };
 
 /* ---------- Marcador por ronda ---------- */
 
-const ROUND_WORD: Partial<Record<GameKind, string>> = { subasta: 'Almacén' };
+const ROUND_WORD: Partial<Record<GameKind, string>> = {};
 
 /** Texto del marcador de una ronda. */
 export const roundLabel = (game: GameKind, r: RoundStat) => {
@@ -56,7 +56,8 @@ export const roundLabel = (game: GameKind, r: RoundStat) => {
     case 'mimica': case 'dibujo': return `${r.correct} ✓ · ${formatTime(r.time)}`;
     case 'preguntas': return `${r.correct} ✓ · ${r.time} s`;
     case 'precio': return `${r.points} pts · ${r.time} s`;
-    case 'subasta': return signedMoney(r.points);
+    case 'subasta': return r.correct ? signedMoney(r.points) : 'No compró';
+    case 'encuesta': return `${r.correct} 🏆 · ${r.points} pts`;
     default: return `${r.points} pts`;
   }
 };
@@ -65,7 +66,8 @@ const roundHint = (game: GameKind) =>
   game === 'mimica' || game === 'dibujo' ? 'Gana la ronda quien adivine más; si empatan, quien tardó menos (cada "pasar" suma 20 s).'
     : game === 'preguntas' ? 'Gana la ronda quien tenga más correctas; si empatan, quien contestó más rápido.'
     : game === 'precio' ? 'Gana quien quedó más cerca del precio; si empatan, quien contestó más rápido.'
-    : game === 'subasta' ? 'El premio es para quien compró el almacén, solo si quedó en primer lugar en dinero (efectivo + lo que vale lo que compró).'
+    : game === 'subasta' ? 'Gana la ronda quien compró el almacén que le dejó más dinero. Quien no compró nada en la ronda no puede ganar.'
+    : game === 'encuesta' ? 'Gana la ronda quien ganó más tableros; si empatan, quien hizo más puntos.'
     : '';
 
 /** Tabla de una ronda: cómo le fue a cada equipo y quién la ganó. */
@@ -120,7 +122,7 @@ export function RoundsGrid({ s }: { s: PublicState }) {
           ))}
         </tbody>
       </table>
-      <p className="text-xs text-muted font-semibold mt-1">En dorado: {s.game === 'subasta' ? 'quién ganó premio en cada almacén' : 'quién ganó cada ronda'}.</p>
+      <p className="text-xs text-muted font-semibold mt-1">En dorado: quién ganó cada ronda.</p>
     </div>
   );
 }
@@ -133,12 +135,13 @@ export function LiveRound({ s }: { s: PublicState }) {
       <span className="text-xs text-muted font-semibold">Ronda {s.round}:</span>
       {teams.map(t => {
         const r = roundStat(t, s.round);
-        const active = t.id === s.activeTeam;
+        const active = t.id === s.activeTeam || (isSimultaneous(s.game) && s.phase === 'turn' && !!s.answered?.includes(t.id));
         return (
           <span key={t.id} className={`flex items-center gap-2 rounded-full px-3 py-1 text-sm ${active ? 'bg-surface-highest ring-2 ring-gold' : 'bg-surface-high'}`}>
             <span className={`w-2.5 h-2.5 rounded-full ${TEAM_COLORS[t.id].bg}`} />
             <span className="font-semibold truncate max-w-28">{t.name}</span>
-            <span className="font-mono font-bold tabular-nums">{s.game === 'preguntas' ? `${r.correct} ✓ · ${r.time}s` : formatTime(r.time)}</span>
+            <span className="font-mono font-bold tabular-nums">{s.game === 'preguntas' ? `${r.correct} ✓ · ${r.time}s` : s.game === 'precio' ? `${r.points} pts` : formatTime(r.time)}</span>
+            {isSimultaneous(s.game) && s.phase === 'turn' && s.answered?.includes(t.id) && <span className="text-xs font-bold text-ok">¡Listo!</span>}
           </span>
         );
       })}
@@ -161,7 +164,7 @@ export const toStatus = (s: PublicState): HostStatus => {
     rows: rankTeams(s).filter(t => t.joined).map(t => ({
       teamId: t.id,
       name: t.name,
-      value: s.game === 'precio' || s.game === 'encuesta' ? `${t.score}` : scoreLabel(s.game, t),
+      value: s.game === 'precio' ? `${t.score}` : scoreLabel(s.game, t),
       detail: scoreDetail(s, t),
     })),
   };
@@ -192,7 +195,7 @@ export function Ring({ value, max, size = 160, label, stroke = '#F6C453' }: { va
   const c = 2 * Math.PI * r;
   const pct = max > 0 ? Math.max(0, Math.min(1, value / max)) : 0;
   return (
-    <div className="relative flex items-center justify-center" style={{ width: size, height: size }}>
+    <div className="relative flex items-center justify-center shrink-0" style={{ width: size, height: size }}>
       <svg viewBox="0 0 100 100" className="absolute inset-0 -rotate-90" aria-hidden="true">
         <circle cx="50" cy="50" r={r} stroke="rgba(255,255,255,0.14)" strokeWidth="6" fill="none" />
         <circle cx="50" cy="50" r={r} stroke={stroke} strokeWidth="6" strokeLinecap="round" fill="none"
@@ -250,11 +253,19 @@ export function TeamLobby({ cfg, s, extraSettings, onStart, onNewSession, itemsL
       </div>
 
       <div className="flex flex-col gap-3">
-        <p className="text-sm text-muted font-semibold">
-          Cada integrante juega {perPlayer} seguidas y le pasa el celular al siguiente (5 segundos).
-          {' '}{sameSize ? `Son ${perTeam[0]} por equipo en cada ronda` : `Por equipo en cada ronda: ${perTeam.join(' / ')}`}
-          {' '}· {perTeam.reduce((a, b) => a + b, 0) * totalRounds} en toda la partida.
-        </p>
+        {cfg.simultaneous ? (
+          <p className="text-sm text-muted font-semibold">
+            Todos los equipos juegan la misma {cfg.game === 'precio' ? 'ronda de productos' : 'pregunta'} al mismo tiempo, cada uno desde su celular.
+            {' '}Cada integrante contesta {perPlayer} seguidas y le pasa el celular al siguiente.
+            {' '}Son {Math.max(...teams.map(t => memberCount(t))) * perPlayer} por ronda · {Math.max(...teams.map(t => memberCount(t))) * perPlayer * totalRounds} en toda la partida.
+          </p>
+        ) : (
+          <p className="text-sm text-muted font-semibold">
+            Cada integrante juega {perPlayer} seguidas y le pasa el celular al siguiente (5 segundos).
+            {' '}{sameSize ? `Son ${perTeam[0]} por equipo en cada ronda` : `Por equipo en cada ronda: ${perTeam.join(' / ')}`}
+            {' '}· {perTeam.reduce((a, b) => a + b, 0) * totalRounds} en toda la partida.
+          </p>
+        )}
         <div className="flex flex-wrap gap-2">
           {roundCats.map((c, i) => (
             <label key={i} className="flex items-center gap-2 bg-surface-high rounded-full pl-4 pr-2 py-1.5">
@@ -327,7 +338,39 @@ export function TeamJoinPanel({ s, numTeams, onNewSession, onStart }: { s: Publi
 
 /* ---------- PREPARACIÓN ---------- */
 
+/** Todos a la vez: quién contesta en cada equipo y quién ya está listo. */
+function AllTeamsPlayers({ s }: { s: PublicState }) {
+  return (
+    <div className={`grid gap-3 w-full ${s.numTeams >= 3 ? 'grid-cols-2' : 'grid-cols-2'}`}>
+      {s.teams.slice(0, s.numTeams).map(t => {
+        const ready = !!s.answered?.includes(t.id);
+        return (
+          <div key={t.id} className={`tile ${TEAM_COLORS[t.id].bg} p-4 text-white text-left flex items-center gap-3`}>
+            <div className="flex-1 min-w-0">
+              <p className="text-sm font-semibold opacity-90 truncate">{t.name}</p>
+              <p className="font-display font-bold text-2xl truncate">{memberName(t)}</p>
+            </div>
+            {ready && <span className="bg-white text-bg rounded-full px-3 py-1 text-sm font-bold">¡Listos!</span>}
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
 export function PrepScreen({ s, prepTime, onSkip }: { s: PublicState; prepTime: number; onSkip: () => void }) {
+  if (s.activeTeam === 0 && isSimultaneous(s.game)) {
+    return (
+      <div className="flex-1 flex flex-col items-center justify-center gap-6 max-w-3xl w-full mx-auto text-center">
+        <span className="text-sm font-semibold text-gold">Ronda {s.round} de {s.totalRounds}{s.category ? ` · ${s.category}` : ''}</span>
+        <h2 className="font-display font-bold text-5xl leading-tight">¡Todos los equipos a la vez!</h2>
+        <p className="text-xl text-muted font-semibold">Contesta primero (cada quien {s.perPlayer} seguidas):</p>
+        <AllTeamsPlayers s={s} />
+        <Ring value={s.countdown} max={prepTime} size={130} />
+        <button onClick={onSkip} className="btn btn-primary">Empezar ya <FaArrowRight /></button>
+      </div>
+    );
+  }
   const team = s.teams.find(t => t.id === s.activeTeam);
   const c = TEAM_COLORS[s.activeTeam] ?? TEAM_COLORS[1];
   return (
@@ -354,6 +397,21 @@ export function PrepScreen({ s, prepTime, onSkip }: { s: PublicState; prepTime: 
 /* ---------- CAMBIO DE JUGADOR ---------- */
 
 export function SwitchScreen({ s, switchTime, onSkip }: { s: PublicState; switchTime: number; onSkip: () => void }) {
+  if (s.activeTeam === 0 && isSimultaneous(s.game)) {
+    return (
+      <div className="flex-1 flex flex-col items-center justify-center gap-5 max-w-3xl w-full mx-auto text-center">
+        <div className="relative">
+          <Img3D name="phone" float className="w-28 h-28" />
+          <FaSyncAlt className="absolute -right-4 top-2 text-3xl text-gold animate-spin" style={{ animationDuration: '3s' }} />
+        </div>
+        <h2 className="font-display font-bold text-5xl">Cambio de jugador</h2>
+        <p className="text-xl text-muted font-semibold">Cada equipo le pasa el celular a:</p>
+        <AllTeamsPlayers s={s} />
+        <Ring value={s.countdown} max={switchTime} size={130} />
+        <button onClick={onSkip} className="btn btn-ghost">Continuar ya <FaArrowRight /></button>
+      </div>
+    );
+  }
   const team = s.teams.find(t => t.id === s.activeTeam);
   const r = s.result;
   return (
@@ -388,7 +446,7 @@ const WIN_RULE: Record<GameKind, string> = {
   preguntas: 'Gana el equipo con más respuestas correctas; si empatan, el que contestó más rápido.',
   precio: 'Cada producto da hasta 1000 puntos según qué tan cerca quedaron. Gana quien sume más; si empatan, el más rápido.',
   subasta: 'Gana el equipo con más dinero: lo que le sobró más lo que valen los almacenes que compró.',
-  encuesta: 'Gana el equipo con más puntos.',
+  encuesta: 'Gana el equipo que ganó más tableros; si empatan, el que hizo más puntos.',
 };
 
 export function ScoreTable({ s }: { s: PublicState }) {
@@ -419,14 +477,14 @@ export function ScoreTable({ s }: { s: PublicState }) {
 export function RoundEndScreen({ s, onNext }: { s: PublicState; onNext: () => void }) {
   const pending = usePrizeGate(s);
   return (
-    <div className="flex-1 flex flex-col items-center justify-center gap-6 max-w-2xl w-full mx-auto">
+    <div className="flex-1 flex flex-col items-center gap-6 max-w-2xl w-full mx-auto py-4">
       <Img3D name="star" float className="w-24 h-24" />
       <h2 className="font-display font-bold text-4xl">Fin de la ronda {s.round}</h2>
       <RoundTable s={s} round={s.round} />
       <PrizeBox s={s} />
       <p className="text-sm text-muted font-semibold self-start">Así va la partida:</p>
       <ScoreTable s={s} />
-      <button onClick={onNext} disabled={pending} className="btn btn-primary text-lg !px-10 !py-4 disabled:opacity-40">Ronda {s.round + 1}{s.roundCategories[s.round] ? `: ${s.roundCategories[s.round]}` : ''} <FaArrowRight /></button>
+      <button onClick={onNext} disabled={pending} className="btn btn-primary text-lg !px-10 !py-4 disabled:opacity-40 shrink-0">Ronda {s.round + 1}{s.roundCategories[s.round] ? `: ${s.roundCategories[s.round]}` : ''} <FaArrowRight /></button>
     </div>
   );
 }
@@ -439,7 +497,7 @@ export function FinishedScreen({ s, onAgain, onNewSession }: { s: PublicState; o
     if (audio) { audio.currentTime = 0; audio.play().catch(() => {}); }
   }, []);
   return (
-    <div className="flex-1 flex flex-col items-center justify-center gap-6 max-w-2xl w-full mx-auto">
+    <div className="flex-1 flex flex-col items-center gap-6 max-w-2xl w-full mx-auto py-4">
       <Confetti width={window.innerWidth} height={window.innerHeight} recycle numberOfPieces={250} colors={['#E0383E', '#F6C453', '#FFFFFF', '#1F8452', '#6EE7A0']} />
       <div className="relative">
         <Img3D name="trophy" float className="w-36 h-36" />
@@ -465,6 +523,21 @@ export function FinishedScreen({ s, onAgain, onNewSession }: { s: PublicState; o
 export function TurnHeader({ s, onExit, right }: { s: PublicState; onExit: () => void; right?: ReactNode }) {
   const team = s.teams.find(t => t.id === s.activeTeam);
   const c = TEAM_COLORS[s.activeTeam] ?? TEAM_COLORS[1];
+  if (s.activeTeam === 0 && isSimultaneous(s.game)) {
+    const n = Math.min(s.itemInTurn + (s.phase === 'feedback' ? 0 : 1), s.itemsPerTurn);
+    return (
+      <div className="flex items-center justify-between gap-4">
+        <div className="min-w-0">
+          <p className="font-display font-semibold text-lg truncate">Todos los equipos <span className="text-muted font-body text-sm font-semibold">· Ronda {s.round}/{s.totalRounds}</span></p>
+          <p className="text-sm text-muted">{s.game === 'precio' ? 'Producto' : 'Pregunta'} {n} de {s.itemsPerTurn}{s.category ? ` · ${s.category}` : ''}</p>
+        </div>
+        <div className="flex items-center gap-3">
+          {right}
+          <button onClick={onExit} className="btn btn-danger !py-2 !px-4 text-sm">Terminar</button>
+        </div>
+      </div>
+    );
+  }
   return (
     <div className="flex items-center justify-between gap-4">
       <div className="flex items-center gap-3 min-w-0">

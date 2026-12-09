@@ -144,8 +144,7 @@ export default function DibujoDashboard({ onStatus }: { onStatus?: StatusFn }) {
           <div className="w-72 shrink-0 flex flex-col gap-4">
             <div className="tile bg-cat-blue p-5 text-white flex flex-col items-center gap-3">
               <div className="bg-bg/40 rounded-full p-1.5"><Ring value={s.countdown} max={CFG.itemTime} size={130} stroke={s.countdown <= 10 ? '#FF7A6B' : '#FFFFFF'} /></div>
-              <p className="font-mono font-bold tracking-[0.35em] text-xl text-center">{s.word ? s.word.split('').map(ch => (ch === ' ' ? ' ' : '_')).join('') : ''}</p>
-              <p className="text-sm font-semibold text-center opacity-90">{s.word ? `${s.word.replace(/ /g, '').length} letras` : ''}</p>
+              <p className="font-display font-semibold text-lg text-center">¡Adivinen el dibujo!</p>
             </div>
             <div className="bg-surface-high rounded-lg p-4 text-sm font-semibold text-muted flex flex-col gap-1">
               <span>Adivina: <b className="text-on-surface">{s.teams.find(t => t.id === s.activeTeam)?.name}</b></span>

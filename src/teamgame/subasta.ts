@@ -1,16 +1,18 @@
 // Subasta de almacenes: reglas (funciones puras).
 //
-// Cada equipo empieza con el mismo dinero para toda la partida. En cada ronda se abre un almacén:
-// se ven algunos artículos y el resto viene en cajas cerradas. Todos los equipos pujan al mismo
-// tiempo desde su celular; cada puja reinicia el reloj. Cuando se acaba el tiempo, el que pujó más
-// paga su puja (ese dinero ya no lo puede usar) y se revela todo lo que había adentro.
-// Gana el equipo con más dinero al final: lo que le sobró + el valor de lo que ganó.
+// Cada equipo empieza con el mismo dinero para toda la partida. Cada ronda tiene tantos almacenes
+// como equipos y se abren uno por uno: se ven algunos artículos y el resto viene en cajas cerradas.
+// Todos los equipos pujan al mismo tiempo desde su celular; cada puja reinicia el reloj. Cuando se
+// acaba el tiempo, el que pujó más paga su puja (ese dinero ya no lo puede usar) y se revela todo.
+// Cada equipo puede comprar UN almacén por ronda. Gana la ronda quien compró el almacén que le dejó
+// más ganancia (quien no compró, no gana). Gana el juego quien termina con más dinero:
+// lo que le sobró + el valor de lo que compró.
 import REAL from '../data/subasta_units.json';
 import { MODO_PRUEBA } from '../data/modo';
 import { PRUEBA_SUBASTA } from '../data/prueba';
 
 const DATA = MODO_PRUEBA ? PRUEBA_SUBASTA : REAL;
-import { ActionPayload, AuctionItemView, MAX_TEAMS, PublicState, addRound } from './protocol';
+import { ActionPayload, AuctionItemView, MAX_TEAMS, PublicState, addRound, roundStat } from './protocol';
 import { emptyTeam, mapTeam, migrateTeams, shuffle } from './engine';
 import type { HostLogic } from './useTeamHost';
 
@@ -29,7 +31,7 @@ export const SUBASTA = {
   openTime: 15,      // segundos para ver el almacén antes de pujar
   bidTime: 20,       // segundos de subasta
   extend: 10,        // cada puja deja al menos estos segundos en el reloj
-  revealTime: 45,    // segundos mostrando lo que había adentro
+  revealTime: 30,    // segundos mostrando lo que había adentro
   openingBid: 500,   // puja mínima
   minRaise: 100,     // subida mínima
   budgets: [10000, 20000, 30000],
@@ -44,7 +46,17 @@ export interface SubastaSettings { numTeams: number; totalRounds: number; budget
 
 const bump = (s: SubastaState): SubastaState => ({ ...s, seq: s.seq + 1 });
 
-export const currentUnit = (s: SubastaState): Unit | undefined => UNITS[s.order[s.round - 1]];
+/** Posición del almacén actual en `order` (ronda y almacén dentro de la ronda). */
+const unitPos = (s: PublicState, round = s.round, k = s.itemInTurn) => (round - 1) * s.itemsPerTurn + (k - 1);
+
+export const currentUnit = (s: SubastaState): Unit | undefined => UNITS[s.order[unitPos(s)]];
+
+/** Rondas posibles con `numTeams` equipos (un almacén por equipo en cada ronda). */
+export const maxRounds = (numTeams: number) => Math.max(1, Math.floor(UNITS.length / Math.max(1, numTeams)));
+
+/** ¿El equipo ya compró un almacén en esta ronda? (solo uno por ronda) */
+export const boughtThisRound = (s: PublicState, teamId: number) =>
+  roundStat(s.teams.find(t => t.id === teamId), s.round).correct > 0;
 
 export const initialSubasta = (sessionId: string): SubastaState => ({
   game: 'subasta',
@@ -77,15 +89,17 @@ export const initialSubasta = (sessionId: string): SubastaState => ({
 
 const hiddenView = (it: UnitItem): AuctionItemView => ({ name: it.name, note: '', value: null });
 
-const openUnit = (s: SubastaState, round: number): SubastaState => {
-  const unit = UNITS[s.order[round - 1]];
+const openUnit = (s: SubastaState, round: number, k: number): SubastaState => {
+  const pos = unitPos(s, round, k);
+  const unit = UNITS[s.order[pos]];
   return bump({
     ...s,
     phase: 'prep',
     round,
+    itemInTurn: k,
     countdown: SUBASTA.openTime,
     category: unit.name,
-    itemCounter: s.order[round - 1],
+    itemCounter: pos + 1,
     result: null,
     auction: {
       unit: unit.name,
@@ -103,16 +117,17 @@ const openUnit = (s: SubastaState, round: number): SubastaState => {
 };
 
 export const startSubasta = (s: SubastaState, st: SubastaSettings): SubastaState => {
-  const rounds = Math.max(1, Math.min(st.totalRounds, UNITS.length));
+  const rounds = Math.max(1, Math.min(st.totalRounds, maxRounds(st.numTeams)));
   const n: SubastaState = {
     ...s,
     numTeams: st.numTeams,
     totalRounds: rounds,
+    itemsPerTurn: st.numTeams,
     budget: st.budget,
-    order: shuffle(UNITS.map((_, i) => i)).slice(0, rounds),
+    order: shuffle(UNITS.map((_, i) => i)).slice(0, rounds * st.numTeams),
     teams: s.teams.map(t => ({ ...t, score: 0, timeSec: 0, correct: 0, nextMember: 0, cash: st.budget, rounds: [] })),
   };
-  return openUnit(n, 1);
+  return openUnit(n, 1, 1);
 };
 
 /** Empieza la subasta (se salta el tiempo de ver el almacén). */
@@ -150,12 +165,17 @@ export const sell = (s: SubastaState): SubastaState => {
   });
 };
 
-/** Después de revelar: siguiente almacén o fin del juego. */
+/** Después de revelar: siguiente almacén de la ronda, fin de la ronda o fin del juego. */
 export const nextUnit = (s: SubastaState): SubastaState => {
   if (s.phase !== 'feedback') return s;
-  if (s.round < s.totalRounds) return openUnit(s, s.round + 1);
-  return bump({ ...s, phase: 'finished', countdown: 0 });
+  if (s.itemInTurn < s.itemsPerTurn) return openUnit(s, s.round, s.itemInTurn + 1);
+  const base: SubastaState = { ...s, countdown: 0, auction: null, result: null };
+  return bump({ ...base, phase: s.round < s.totalRounds ? 'round_end' : 'finished' });
 };
+
+/** Siguiente ronda (después de entregar el premio). */
+export const nextRoundSubasta = (s: SubastaState): SubastaState =>
+  s.phase === 'round_end' ? openUnit(s, s.round + 1, 1) : s;
 
 /** Puja mínima que puede hacer cualquier equipo ahora. */
 export const minBid = (s: PublicState) => {
@@ -168,7 +188,7 @@ export const placeBid = (s: SubastaState, teamId: number, amount: number): Subas
   const a = s.auction;
   if (s.phase !== 'turn' || !a) return s;
   const team = s.teams.find(t => t.id === teamId);
-  if (!team || teamId > s.numTeams || teamId === a.highTeam) return s;
+  if (!team || teamId > s.numTeams || teamId === a.highTeam || boughtThisRound(s, teamId)) return s;
   const bid = Math.round(amount);
   if (!Number.isFinite(bid) || bid < minBid(s) || bid > team.cash) return s;
   return bump({
@@ -183,6 +203,7 @@ export const backToLobbySubasta = (s: SubastaState): SubastaState =>
     ...s,
     phase: 'lobby',
     round: 1,
+    itemInTurn: 0,
     countdown: 0,
     auction: null,
     result: null,

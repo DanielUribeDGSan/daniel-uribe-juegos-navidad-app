@@ -6,7 +6,7 @@ import { PRUEBA_PRECIO } from '../../data/prueba';
 import { GameConfig, backToLobby, nextRound, resolveItem, skipWait, startGame } from '../../teamgame/engine';
 import { useTeamHost } from '../../teamgame/useTeamHost';
 import {
-  FinishedScreen, PrepScreen, Ring, RoundEndScreen, StatusFn, SwitchScreen, TeamLobby, TurnHeader, TurnProgress, useReportStatus,
+  FinishedScreen, LiveRound, PrepScreen, Ring, RoundEndScreen, StatusFn, SwitchScreen, TeamBadge, TeamLobby, TurnHeader, TurnProgress, useReportStatus,
 } from '../../teamgame/HostScreens';
 import { formatMoney } from '../../teamgame/protocol';
 import { Img3D } from '../GameArt';
@@ -28,9 +28,10 @@ export const CFG: GameConfig = {
   game: 'precio',
   prepTime: 10,
   itemTime: 30,
-  feedbackTime: 5,
+  feedbackTime: 7,
   switchTime: 5,
   usesValidator: false,
+  simultaneous: true,
   timed: false,
   passPenalty: 0,
   defaultPerPlayer: 5,
@@ -76,22 +77,25 @@ export default function PrecioDashboard({ onStatus }: { onStatus?: StatusFn }) {
   }
 
   // turn / feedback
-  const r = s.phase === 'feedback' ? s.result : null;
+  const fb = s.phase === 'feedback' ? s.results ?? null : null;
   const photo = photoFor(s.price?.name);
-  const v = r ? verdict(r.guess, r.actual) : null;
+  const actual = fb ? Object.values(fb)[0]?.actual ?? null : null;
+  // Del más cercano al más lejano; empate → quien contestó primero (ya viene sumado en el tiempo)
+  const rows = fb ? s.teams.slice(0, s.numTeams).map(t => ({ t, r: fb[t.id] })).sort((a, b) => (b.r?.points ?? 0) - (a.r?.points ?? 0)) : [];
   return (
     <div className="flex-1 flex flex-col gap-5 min-h-0">
       <TurnHeader
         s={s}
         onExit={() => update(backToLobby)}
         right={s.phase === 'turn' && (
-          <button onClick={() => update(cur => resolveItem(CFG, cur, 'skip'))} className="btn btn-ghost !py-2 !px-4 text-sm"><FaForward /> Saltar</button>
+          <button onClick={() => update(cur => resolveItem(CFG, cur, 'skip'))} className="btn btn-ghost !py-2 !px-4 text-sm"><FaForward /> Cerrar producto</button>
         )}
       />
       <TurnProgress s={s} />
+      <LiveRound s={s} />
 
       <div className="flex-1 flex gap-8 bg-surface-high rounded-xl p-8 min-h-[420px]">
-        <div className="w-[46%] shrink-0 bg-white rounded-xl flex items-center justify-center p-4 overflow-hidden">
+        <div className="w-[42%] shrink-0 bg-white rounded-xl flex items-center justify-center p-4 overflow-hidden">
           {photo
             ? <img src={`/assets/precio/${photo}`} alt={s.price?.name ?? ''} className="max-w-full max-h-[380px] object-contain rounded-md" />
             : <Img3D name="gift" className="w-48 h-48" />}
@@ -101,25 +105,30 @@ export default function PrecioDashboard({ onStatus }: { onStatus?: StatusFn }) {
           <h3 className="font-display font-bold text-4xl leading-tight">{s.price?.name}</h3>
           <span className="self-start bg-surface-highest rounded-full px-4 py-1.5 font-semibold">{s.price?.unit}</span>
 
-          {r ? (
+          {fb ? (
             <div className="flex flex-col gap-3 mt-2">
-              <span className={`self-start px-4 py-1.5 rounded-full font-display font-semibold text-xl ${v?.cls}`}>{v?.text}</span>
-              <div className="grid grid-cols-2 gap-3">
-                <div className="bg-surface rounded-lg p-4">
-                  <p className="text-sm text-muted font-semibold">Precio aproximado</p>
-                  <p className="font-mono font-bold text-4xl text-gold tabular-nums">{r.actual !== null ? formatMoney(r.actual) : '—'}</p>
-                </div>
-                <div className="bg-surface rounded-lg p-4">
-                  <p className="text-sm text-muted font-semibold">Dijeron</p>
-                  <p className="font-mono font-bold text-4xl tabular-nums">{r.guess !== null ? formatMoney(r.guess) : '—'}</p>
-                </div>
+              <div className="bg-surface rounded-lg p-4">
+                <p className="text-sm text-muted font-semibold">Precio aproximado</p>
+                <p className="font-mono font-bold text-4xl text-gold tabular-nums">{actual !== null ? formatMoney(actual) : '—'}</p>
               </div>
-              <p className="font-display font-semibold text-2xl">+{r.points} pts</p>
+              <div className="flex flex-col gap-2">
+                {rows.map(({ t, r }, i) => {
+                  const v = verdict(r?.guess ?? null, r?.actual ?? null);
+                  return (
+                    <div key={t.id} className={`flex items-center gap-3 rounded-lg px-3 py-2 ${i === 0 && (r?.points ?? 0) > 0 ? 'bg-gold/15 ring-1 ring-gold' : 'bg-surface'}`}>
+                      <TeamBadge s={s} teamId={t.id} className="flex-1 min-w-0 truncate" />
+                      <span className="font-mono font-bold tabular-nums">{r?.guess != null ? formatMoney(r.guess) : '—'}</span>
+                      <span className={`px-2.5 py-0.5 rounded-full text-sm font-semibold ${v.cls}`}>{v.text}</span>
+                      <span className="font-mono font-bold w-20 text-right">+{r?.points ?? 0}</span>
+                    </div>
+                  );
+                })}
+              </div>
             </div>
           ) : (
             <div className="flex items-center gap-6 mt-2">
               <Ring value={s.countdown} max={CFG.itemTime} size={130} stroke={s.countdown <= 5 ? '#FF7A6B' : '#F6C453'} />
-              <p className="text-muted font-semibold text-lg">¿Cuánto cuesta en México?<br />Escriban su precio en el celular del equipo.</p>
+              <p className="text-muted font-semibold text-lg">¿Cuánto cuesta en México?<br />Todos los equipos escriben su precio en su celular.<br />Ya contestaron {s.answered?.length ?? 0} de {s.numTeams}.</p>
             </div>
           )}
         </div>

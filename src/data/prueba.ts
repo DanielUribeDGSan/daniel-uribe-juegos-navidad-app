@@ -139,20 +139,24 @@ export const PRUEBA_PRECIO: Record<string, [name: string, unit: string, price: n
 };
 
 // ---------- Subasta ----------
-const caja = (n: number, ...values: number[]) => ({
+// Los 3 primeros artículos se ven durante la subasta (con nombre); los demás son cajas cerradas.
+type Item = [name: string, note: string, value: number, wiki: string];
+const almacen = (n: number, hint: string, items: [string, string, number][]) => ({
   name: `Almacén de prueba ${n}`,
-  hint: 'Almacén de prueba: los valores son inventados.',
-  items: values.map((v, i) => [`Caja de prueba ${n}-${i + 1}`, 'Detalle de prueba', v * 10, ''] as [string, string, number, string]),
+  hint: `[Prueba] ${hint}`,
+  items: items.map(([name, note, value]) => [name, note, value, ''] as Item),
 });
 
 export const PRUEBA_SUBASTA = {
   units: [
-    caja(1, 100, 200, 300, 400, 500, 600),
-    caja(2, 50, 50, 50, 1000, 2000, 50),
-    caja(3, 10, 20, 30, 40, 50, 5000),
-    caja(4, 900, 800, 700, 600, 500, 400),
-    caja(5, 0, 0, 0, 3000, 0, 0),
-    caja(6, 250, 250, 250, 250, 250, 250),
+    almacen(1, 'Cosas de escuela.', [['Lápices de prueba', 'Caja de 12', 300], ['Cuadernos de prueba', 'Nuevos', 500], ['Mochila de prueba', 'Rota', 200], ['Calculadora de prueba', 'Funciona', 800], ['Globo terráqueo de prueba', 'Bonito', 1500], ['Cajas de gises', 'Muchísimas', 100]]),
+    almacen(2, 'Cosas de cocina.', [['Ollas de prueba', 'Usadas', 600], ['Platos de prueba', 'Algunos rotos', 300], ['Licuadora de prueba', 'No prende', 200], ['Batidora de prueba', 'Funciona', 1800], ['Vajilla de prueba', '¡Completa!', 6000], ['Cucharas de prueba', 'Dobladas', 50]]),
+    almacen(3, 'Cosas de deporte.', [['Balón de prueba', 'Ponchado', 100], ['Raqueta de prueba', 'Sin cuerdas', 150], ['Patines de prueba', 'Buen estado', 900], ['Bicicleta de prueba', 'Restaurable', 2500], ['Pesas de prueba', 'Pesadas', 1200], ['Trofeo de prueba', 'De plástico', 80]]),
+    almacen(4, 'Cosas de música.', [['Guitarra de prueba', 'Sin cuerdas', 700], ['Teclado de prueba', 'Le faltan teclas', 400], ['Bocina de prueba', 'Funciona', 1500], ['Batería de prueba', '¡Completa!', 9000], ['Discos de prueba', 'Rayados', 100], ['Atril de prueba', 'Doblado', 60]]),
+    almacen(5, 'Cosas de jardín.', [['Macetas de prueba', 'Vacías', 150], ['Manguera de prueba', 'Con fugas', 80], ['Podadora de prueba', 'No arranca', 500], ['Asador de prueba', 'Seminuevo', 3000], ['Sillas de prueba', 'Oxidadas', 400], ['Regadera de prueba', 'Buena', 120]]),
+    almacen(6, 'Cosas de oficina.', [['Engrapadora de prueba', 'Funciona', 90], ['Silla de prueba', 'Rechina', 600], ['Archivero de prueba', 'Sin llave', 700], ['Impresora de prueba', 'Sin tinta', 400], ['Laptop de prueba', '¡Funciona!', 7000], ['Hojas de prueba', 'Paquetes', 200]]),
+    almacen(7, 'Cosas de fiesta.', [['Globos de prueba', 'Bolsas', 100], ['Piñata de prueba', 'Aplastada', 80], ['Luces de prueba', 'Funcionan', 600], ['Máquina de humo de prueba', 'No prende', 300], ['Mesa de prueba', 'Plegable', 800], ['Rocola de prueba', '¡Restaurable!', 4000]]),
+    almacen(8, 'Cosas de juguetería.', [['Muñecos de prueba', 'Sin cabeza', 50], ['Carritos de prueba', 'Colección', 1200], ['Rompecabezas de prueba', 'Incompletos', 40], ['Consola de prueba', 'Funciona', 3500], ['Peluches de prueba', 'Bolsas', 300], ['Tren de prueba', 'Eléctrico', 2000]]),
   ],
 };
 

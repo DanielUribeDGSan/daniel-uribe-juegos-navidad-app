@@ -1,14 +1,13 @@
 import { useState } from 'react';
 import { FaArrowRight, FaGavel, FaWarehouse } from 'react-icons/fa';
 import IMAGES from '../../data/subasta_images.json';
-import { PrizeBox, usePrizeGate } from '../../teamgame/PrizeBox';
 import { useHost } from '../../teamgame/useTeamHost';
 import {
-  FinishedScreen, Ring, StatusFn, Stepper, TeamBadge, TeamJoinPanel, useReportStatus,
+  FinishedScreen, Ring, RoundEndScreen, StatusFn, Stepper, TeamBadge, TeamJoinPanel, useReportStatus,
 } from '../../teamgame/HostScreens';
 import { AuctionItemView, PublicState, TEAM_COLORS, formatMoney } from '../../teamgame/protocol';
 import {
-  SUBASTA, SUBASTA_LOGIC, UNITS, backToLobbySubasta, nextUnit, sell, startBidding, startSubasta,
+  SUBASTA, SUBASTA_LOGIC, backToLobbySubasta, boughtThisRound, maxRounds, nextRoundSubasta, nextUnit, sell, startBidding, startSubasta,
 } from '../../teamgame/subasta';
 import { Img3D } from '../GameArt';
 
@@ -60,13 +59,14 @@ function Warehouse({ s, door }: { s: PublicState; door: boolean }) {
 
 function Lobby({ s, onStart, onNewSession }: { s: PublicState & { budget?: number }; onStart: (st: { numTeams: number; totalRounds: number; budget: number }) => void; onNewSession: () => void }) {
   const [numTeams, setNumTeams] = useState(s.numTeams);
-  const [rounds, setRounds] = useState(s.totalRounds);
+  const [roundsRaw, setRounds] = useState(Math.min(s.totalRounds, 2));
+  const rounds = Math.min(roundsRaw, maxRounds(numTeams));
   const [budget, setBudget] = useState(s.budget ?? 20000);
   return (
     <div className="flex flex-col gap-6">
       <div className="flex flex-wrap items-center gap-3">
         <Stepper label="Equipos" value={numTeams} set={setNumTeams} min={2} max={4} />
-        <Stepper label="Almacenes" value={rounds} set={setRounds} min={1} max={Math.min(6, UNITS.length)} />
+        <Stepper label="Rondas" value={rounds} set={setRounds} min={1} max={maxRounds(numTeams)} />
         <div className="flex items-center gap-2 bg-surface-high rounded-full pl-5 pr-2 py-2">
           <span className="text-sm font-semibold text-muted">Dinero por equipo</span>
           {SUBASTA.budgets.map(b => (
@@ -78,8 +78,9 @@ function Lobby({ s, onStart, onNewSession }: { s: PublicState & { budget?: numbe
         </div>
       </div>
       <p className="text-sm text-muted font-semibold">
-        Se abren {rounds} almacenes, uno por ronda. Cada equipo tiene {formatMoney(budget)} para toda la partida: lo que gasten ya no lo pueden volver a usar.
-        Pujan desde el celular; cada puja deja al menos {SUBASTA.extend} segundos en el reloj. Gana quien termine con más dinero (lo que le sobró + lo que vale lo que ganó).
+        {rounds} {rounds === 1 ? 'ronda' : 'rondas'} de {numTeams} almacenes ({rounds * numTeams} en total). Cada equipo puede comprar un solo almacén por ronda
+        y tiene {formatMoney(budget)} para toda la partida: lo que gasten ya no lo pueden volver a usar. Pujan desde el celular; cada puja deja al menos {SUBASTA.extend} segundos en el reloj.
+        Gana la ronda quien compró el almacén que le dejó más ganancia (quien no compró, no gana). Gana el juego quien termine con más dinero (lo que le sobró + lo que vale lo que compró).
       </p>
       <TeamJoinPanel s={s} numTeams={numTeams} onNewSession={onNewSession} onStart={() => onStart({ numTeams, totalRounds: rounds, budget })} />
     </div>
@@ -91,9 +92,9 @@ const auctionCall = (n: number) => (n === 3 ? '¡A la una!' : n === 2 ? '¡A las
 export default function SubastaDashboard({ onStatus }: { onStatus?: StatusFn }) {
   const { state: s, update, newSession } = useHost(SUBASTA_LOGIC);
   useReportStatus(s, onStatus);
-  const prizeWait = usePrizeGate(s);
 
   if (s.phase === 'lobby') return <Lobby s={s} onNewSession={newSession} onStart={st => update(cur => startSubasta(cur, st))} />;
+  if (s.phase === 'round_end') return <RoundEndScreen s={s} onNext={() => update(nextRoundSubasta)} />;
   if (s.phase === 'finished') return <FinishedScreen s={s} onAgain={() => update(backToLobbySubasta)} onNewSession={newSession} />;
   const a = s.auction;
   if (!a) return null;
@@ -108,7 +109,7 @@ export default function SubastaDashboard({ onStatus }: { onStatus?: StatusFn }) 
         <div className="flex items-center gap-3 min-w-0">
           <span className="w-12 h-12 rounded-md bg-cat-cocoa flex items-center justify-center text-white text-xl shrink-0"><FaWarehouse /></span>
           <div className="min-w-0">
-            <p className="font-display font-semibold text-lg truncate">{a.unit} <span className="text-muted font-body text-sm font-semibold">· Almacén {s.round}/{s.totalRounds}</span></p>
+            <p className="font-display font-semibold text-lg truncate">{a.unit} <span className="text-muted font-body text-sm font-semibold">· Ronda {s.round}/{s.totalRounds} · Almacén {s.itemInTurn}/{s.itemsPerTurn}</span></p>
             <p className="text-sm text-muted truncate">{a.hint}</p>
           </div>
         </div>
@@ -144,9 +145,9 @@ export default function SubastaDashboard({ onStatus }: { onStatus?: StatusFn }) 
               <div className="bg-surface-high rounded-lg p-4 flex flex-col gap-2">
                 <p className="text-sm text-muted font-semibold">Dinero disponible</p>
                 {teams.map(t => (
-                  <div key={t.id} className="flex items-center justify-between gap-2">
-                    <TeamBadge s={s} teamId={t.id} />
-                    <span className="font-mono font-bold tabular-nums">{formatMoney(t.cash)}</span>
+                  <div key={t.id} className={`flex items-center justify-between gap-2 ${boughtThisRound(s, t.id) ? 'opacity-50' : ''}`}>
+                    <TeamBadge s={s} teamId={t.id} className="min-w-0 truncate" />
+                    <span className="font-mono font-bold tabular-nums shrink-0">{boughtThisRound(s, t.id) ? 'Ya compró' : formatMoney(t.cash)}</span>
                   </div>
                 ))}
               </div>
@@ -184,11 +185,10 @@ export default function SubastaDashboard({ onStatus }: { onStatus?: StatusFn }) 
                   <p className="font-display font-semibold text-xl">Nadie pujó por este almacén.</p>
                 )}
               </div>
-              <div className="pop-in" style={{ animationDelay: '4.4s' }}><PrizeBox s={s} /></div>
               <div className="mt-auto flex flex-col gap-2">
-                <p className="text-xs text-muted font-semibold text-center">{prizeWait ? 'Esperando el sorteo del premio' : `Sigue solo en ${s.countdown} s`}</p>
-                <button onClick={() => update(nextUnit)} disabled={prizeWait} className="btn btn-primary disabled:opacity-40">
-                  {s.round < s.totalRounds ? 'Siguiente almacén' : 'Ver quién ganó'} <FaArrowRight />
+                <p className="text-xs text-muted font-semibold text-center">Sigue solo en {s.countdown} s</p>
+                <button onClick={() => update(nextUnit)} className="btn btn-primary">
+                  {s.itemInTurn < s.itemsPerTurn ? 'Siguiente almacén' : s.round < s.totalRounds ? 'Terminar ronda' : 'Ver quién ganó'} <FaArrowRight />
                 </button>
               </div>
             </>

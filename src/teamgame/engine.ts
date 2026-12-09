@@ -5,9 +5,13 @@
 //     └─ turno de cada equipo
 //          └─ cada integrante juega `perPlayer` preguntas/palabras seguidas
 //             y luego hay `switchTime` segundos para pasarle el celular al siguiente.
+//
+// Modo "todos a la vez" (`simultaneous`, preguntas y precio): no hay turnos por equipo. Todos los
+// equipos ven la misma pregunta/producto y contestan desde su celular al mismo tiempo; la pregunta
+// se cierra cuando todos contestaron o se acaba el tiempo. Cada equipo rota a su propio integrante.
 import {
   ActionPayload, GameKind, JoinPayload, MAX_TEAMS, PublicState, ResultKind, ResultView, TeamState,
-  addRound, memberCount, pricePoints, validatorFor,
+  addRound, memberCount, pricePoints, tenths, validatorFor,
 } from './protocol';
 
 /** Estado completo del host: lo público + datos que no se mandan a los celulares. */
@@ -17,7 +21,11 @@ export interface HostState extends PublicState {
   used: number[];            // ya salieron en esta partida (no se repiten)
   answerIdx: number | null;  // respuesta correcta de la pregunta actual
   priceAnswer: number | null; // precio real del producto actual
+  answers: Record<number, Answer>; // todos a la vez: lo que contestó cada equipo en la pregunta actual
+  itemStart?: number;        // todos a la vez: cuándo apareció la pregunta (ms), para medir con décimas
 }
+
+export interface Answer { option?: number; guess?: number; time: number }
 
 export type ItemView = Pick<HostState, 'question' | 'word' | 'price' | 'answerIdx' | 'priceAnswer'>;
 
@@ -28,6 +36,7 @@ export interface GameConfig {
   feedbackTime: number;  // segundos mostrando el resultado (0 = sin pantalla)
   switchTime: number;    // segundos para pasar el celular
   usesValidator: boolean;
+  simultaneous?: boolean; // todos los equipos juegan la misma pregunta al mismo tiempo
   timed: boolean;        // cuenta el tiempo del turno (mímica/dibujo)
   passPenalty: number;   // segundos extra al pasar / agotar tiempo
   defaultPerPlayer: number;
@@ -101,6 +110,9 @@ export const initialState = (cfg: GameConfig, sessionId: string): HostState => (
   pool: [],
   poolPos: 0,
   used: [],
+  answers: {},
+  answered: [],
+  results: null,
 });
 
 /** Completa campos que no existían en sesiones guardadas con versiones anteriores. */
@@ -112,11 +124,13 @@ export const migrate = (cfg: GameConfig, saved: HostState): HostState => ({
     ? saved.roundCategories : defaultRoundCategories(cfg, cfg.defaultRounds),
   totalRounds: saved.perPlayer ? saved.totalRounds : cfg.defaultRounds,
   used: Array.isArray(saved.used) ? saved.used : [],
+  answers: saved.answers || {},
+  answered: saved.answered || [],
   teams: migrateTeams(saved.teams),
 });
 
 export const toPublic = (s: HostState): PublicState => {
-  const { pool: _p, poolPos: _pp, used: _u, answerIdx: _a, priceAnswer: _pa, ...pub } = s;
+  const { pool: _p, poolPos: _pp, used: _u, answerIdx: _a, priceAnswer: _pa, answers: _an, ...pub } = s;
   return pub;
 };
 
@@ -165,6 +179,30 @@ const goPrep = (cfg: GameConfig, s: HostState, team: number): HostState =>
     result: null,
   });
 
+const playing = (s: PublicState) => s.teams.slice(0, s.numTeams);
+
+/** Todos a la vez: "prepárense", todos los equipos al mismo tiempo. */
+const goPrepAll = (cfg: GameConfig, s: HostState): HostState =>
+  bump({
+    ...s,
+    phase: 'prep',
+    activeTeam: 0,
+    validatorTeam: 0,
+    itemsPerTurn: Math.max(...playing(s).map(t => memberCount(t))) * s.perPlayer,
+    itemInTurn: 0,
+    playerItem: 0,
+    turnElapsed: 0,
+    countdown: cfg.prepTime,
+    ...NO_ITEM,
+    result: null,
+    results: null,
+    answers: {},
+    answered: [],
+  });
+
+const startTurns = (cfg: GameConfig, s: HostState): HostState =>
+  cfg.simultaneous ? goPrepAll(cfg, s) : goPrep(cfg, s, 1);
+
 const startItem = (cfg: GameConfig, s: HostState): HostState => {
   const idx = s.pool.length ? s.pool[s.poolPos % s.pool.length] : 0;
   return bump({
@@ -173,13 +211,17 @@ const startItem = (cfg: GameConfig, s: HostState): HostState => {
     countdown: cfg.itemTime,
     poolPos: s.poolPos + 1,
     used: s.used.includes(idx) ? s.used : [...s.used, idx],
+    answers: {},
+    answered: [],
+    results: null,
+    itemStart: Date.now(),
     ...cfg.applyItem(idx),
   });
 };
 
 const endTurn = (cfg: GameConfig, s: HostState): HostState => {
   const next = s.activeTeam + 1;
-  if (next <= s.numTeams) return goPrep(cfg, s, next);
+  if (!cfg.simultaneous && next <= s.numTeams) return goPrep(cfg, s, next);
   const base = { ...s, activeTeam: 0, validatorTeam: 0, ...NO_ITEM, countdown: 0 };
   return bump({ ...base, phase: s.round < s.totalRounds ? 'round_end' : 'finished' });
 };
@@ -187,9 +229,88 @@ const endTurn = (cfg: GameConfig, s: HostState): HostState => {
 /** Después de cada pregunta/palabra: sigue el mismo integrante, cambio de jugador o fin del turno. */
 const afterItem = (cfg: GameConfig, s: HostState): HostState => {
   if (s.playerItem < s.perPlayer && s.itemInTurn < s.itemsPerTurn) return startItem(cfg, s);
+  if (cfg.simultaneous) {
+    // Cada equipo le pasa el celular a su siguiente integrante
+    const m: HostState = { ...s, teams: s.teams.map((t, i) => (i < s.numTeams ? { ...t, nextMember: t.nextMember + 1 } : t)) };
+    if (m.itemInTurn >= m.itemsPerTurn) return endTurn(cfg, m);
+    return bump({ ...m, phase: 'switch', playerItem: 0, countdown: cfg.switchTime, ...NO_ITEM, answered: [] });
+  }
   const n = mapTeam(s, s.activeTeam, t => ({ ...t, nextMember: t.nextMember + 1 }));
   if (n.itemInTurn >= n.itemsPerTurn) return endTurn(cfg, n);
   return bump({ ...n, phase: 'switch', playerItem: 0, countdown: cfg.switchTime, ...NO_ITEM });
+};
+
+/** Todos a la vez: cierra la pregunta y califica a cada equipo con lo que contestó. */
+const resolveAll = (cfg: GameConfig, s: HostState): HostState => {
+  if (s.phase !== 'turn') return s;
+  const actual = s.priceAnswer ?? 0;
+  const reveal = cfg.game === 'preguntas'
+    ? (s.question && s.answerIdx !== null ? s.question.options[s.answerIdx] : '')
+    : (s.price?.name ?? '');
+  const results: Record<number, ResultView> = {};
+  let n: HostState = s;
+  for (const t of playing(s)) {
+    const a = s.answers[t.id];
+    let kind: ResultKind = 'timeout';
+    let correct = false;
+    let points = 0;
+    let time = cfg.itemTime;
+    let chosen: number | null = null;
+    let guess: number | null = null;
+    if (cfg.game === 'preguntas' && a && typeof a.option === 'number') {
+      kind = 'answer';
+      chosen = a.option;
+      time = a.time;
+      correct = chosen === s.answerIdx;
+      points = correct ? 1 : 0;
+    } else if (cfg.game === 'precio' && a && typeof a.guess === 'number') {
+      kind = 'guess';
+      guess = a.guess;
+      time = a.time;
+      points = pricePoints(guess, actual);
+      correct = actual > 0 && Math.abs(guess - actual) / actual <= 0.1;
+    }
+    results[t.id] = {
+      kind, correct, chosen,
+      correctIdx: cfg.game === 'preguntas' ? s.answerIdx : null,
+      points, penalty: 0, reveal,
+      guess: cfg.game === 'precio' ? guess : null,
+      actual: cfg.game === 'precio' ? s.priceAnswer : null,
+    };
+    n = mapTeam(n, t.id, tt => addRound({
+      ...tt,
+      score: tt.score + points,
+      timeSec: tenths(tt.timeSec + time),
+      correct: tt.correct + (correct ? 1 : 0),
+    }, s.round, { time, correct: correct ? 1 : 0, points }));
+  }
+  n = {
+    ...n,
+    results,
+    result: null,
+    itemCounter: n.itemCounter + 1,
+    itemInTurn: n.itemInTurn + 1,
+    playerItem: n.playerItem + 1,
+  };
+  if (cfg.feedbackTime > 0) return bump({ ...n, phase: 'feedback', countdown: cfg.feedbackTime });
+  return afterItem(cfg, n);
+};
+
+/** Segundos (con décimas) que tardaron en contestar desde que salió la pregunta. */
+const answerSeconds = (cfg: GameConfig, s: HostState) => {
+  const byClock = s.itemStart ? (Date.now() - s.itemStart) / 1000 : cfg.itemTime - s.countdown;
+  return tenths(Math.min(cfg.itemTime, Math.max(0, byClock)));
+};
+
+/** Todos a la vez: guarda la respuesta de un equipo; si ya contestaron todos, se cierra la pregunta. */
+const recordAnswer = (cfg: GameConfig, s: HostState, teamId: number, ans: Omit<Answer, 'time'>): HostState => {
+  if (s.phase !== 'turn' || !(teamId >= 1 && teamId <= s.numTeams) || s.answers[teamId]) return s;
+  const n: HostState = {
+    ...s,
+    answers: { ...s.answers, [teamId]: { ...ans, time: answerSeconds(cfg, s) } },
+    answered: [...(s.answered || []), teamId],
+  };
+  return playing(n).every(t => n.answers[t.id]) ? resolveAll(cfg, n) : n;
 };
 
 /** Cierra la pregunta/palabra actual con un resultado. */
@@ -197,6 +318,7 @@ export const resolveItem = (
   cfg: GameConfig, s: HostState, kind: ResultKind, chosen: number | null = null, guess: number | null = null,
 ): HostState => {
   if (s.phase !== 'turn') return s;
+  if (cfg.simultaneous) return resolveAll(cfg, s);
   let correct = false;
   let points = 0;
   let penalty = 0;
@@ -264,12 +386,12 @@ export const startGame = (cfg: GameConfig, s: HostState, settings: GameSettings)
     teams: s.teams.map(t => ({ ...t, score: 0, timeSec: 0, correct: 0, nextMember: 0, rounds: [] })),
   };
   n = setupRound(cfg, n, 1);
-  return goPrep(cfg, n, 1);
+  return startTurns(cfg, n);
 };
 
 export const nextRound = (cfg: GameConfig, s: HostState): HostState => {
   if (s.phase !== 'round_end') return s;
-  return goPrep(cfg, setupRound(cfg, s, s.round + 1), 1);
+  return startTurns(cfg, setupRound(cfg, s, s.round + 1));
 };
 
 export const backToLobby = (s: HostState): HostState =>
@@ -286,6 +408,9 @@ export const backToLobby = (s: HostState): HostState =>
     turnElapsed: 0,
     ...NO_ITEM,
     result: null,
+    results: null,
+    answers: {},
+    answered: [],
     category: null,
     teams: s.teams.map(t => ({ ...t, score: 0, timeSec: 0, correct: 0, nextMember: 0, rounds: [] })),
   });
@@ -322,11 +447,17 @@ export const applyAction = (cfg: GameConfig, s: HostState, a: ActionPayload): Ho
   if (!a || a.seq !== s.seq) return s; // acción vieja o repetida
   switch (a.type) {
     case 'answer':
+      if (cfg.simultaneous && cfg.game === 'preguntas' && typeof a.option === 'number' && a.option >= 0 && a.option <= 3) {
+        return recordAnswer(cfg, s, a.teamId, { option: a.option });
+      }
       if (cfg.game === 'preguntas' && a.teamId === s.activeTeam && typeof a.option === 'number' && a.option >= 0 && a.option <= 3) {
         return resolveItem(cfg, s, 'answer', a.option);
       }
       return s;
     case 'guess':
+      if (cfg.simultaneous && cfg.game === 'precio' && typeof a.guess === 'number' && Number.isFinite(a.guess) && a.guess >= 0) {
+        return recordAnswer(cfg, s, a.teamId, { guess: Math.min(a.guess, 10_000_000) });
+      }
       if (cfg.game === 'precio' && a.teamId === s.activeTeam && typeof a.guess === 'number' && Number.isFinite(a.guess) && a.guess >= 0) {
         return resolveItem(cfg, s, 'guess', null, Math.min(a.guess, 10_000_000));
       }
@@ -338,6 +469,13 @@ export const applyAction = (cfg: GameConfig, s: HostState, a: ActionPayload): Ho
       if (cfg.usesValidator && a.teamId === s.activeTeam) return resolveItem(cfg, s, 'pass');
       return s;
     case 'ready':
+      if (cfg.simultaneous) {
+        // Empieza cuando todos los equipos tocaron "listos"
+        if ((s.phase !== 'prep' && s.phase !== 'switch') || !(a.teamId >= 1 && a.teamId <= s.numTeams)) return s;
+        const answered = (s.answered || []).includes(a.teamId) ? s.answered || [] : [...(s.answered || []), a.teamId];
+        const n = { ...s, answered };
+        return playing(n).every(t => answered.includes(t.id)) ? skipWait(cfg, n) : n;
+      }
       if (a.teamId === s.activeTeam && (s.phase === 'prep' || s.phase === 'switch')) return skipWait(cfg, s);
       return s;
     default:

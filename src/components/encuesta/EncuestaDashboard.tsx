@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { FaArrowRight, FaBolt, FaCheck, FaKeyboard, FaMagic, FaMicrophone, FaRobot, FaTimes } from 'react-icons/fa';
+import { FaArrowRight, FaBolt, FaCheck, FaKeyboard, FaMagic, FaRobot, FaTimes } from 'react-icons/fa';
 import { BOARDS, BoardRow } from '../../data/encuesta_boards';
 import { useHost } from '../../teamgame/useTeamHost';
 import {
@@ -7,10 +7,10 @@ import {
 } from '../../teamgame/HostScreens';
 import { AudioPayload, EV, FeudView, PublicState, TEAM_COLORS } from '../../teamgame/protocol';
 import {
-  ENCUESTA, ENCUESTA_LOGIC, EncuestaState, backToLobbyEncuesta, backToPlay, buzz, canAnswer, currentBoard, decide,
-  hostReveal, hostStrike, multiplierLabel, nextBoard, nextRoundEncuesta, resolveAnswer, showBuzzer, startEncuesta, startJudging,
+  ENCUESTA, ENCUESTA_LOGIC, EncuestaState, backToLobbyEncuesta, backToPlay, buzz, canAnswer, currentBoard,
+  hostReveal, hostStrike, multiplierLabel, nextBoard, nextRoundEncuesta, resolveAnswer, showBuzzer, startEncuesta, startJudging, unstickJudging,
 } from '../../teamgame/encuesta';
-import { AI_MODEL, generateBoards, hasAI, judgeAnswer, transcribe } from '../../teamgame/encuestaAI';
+import { AI_MODEL, generateBoards, hasAI, judgeAnswer } from '../../teamgame/encuestaAI';
 import { sfx } from '../../teamgame/sfx';
 import { Img3D } from '../GameArt';
 
@@ -18,12 +18,11 @@ import { Img3D } from '../GameArt';
 
 function Lobby({ s, onStart, onNewSession }: {
   s: EncuestaState;
-  onStart: (st: { totalRounds: number; boardsPerRound: number; answerTime: number; useAI: boolean; theme: string }) => Promise<void>;
+  onStart: (st: { totalRounds: number; boardsPerRound: number; useAI: boolean; theme: string }) => Promise<void>;
   onNewSession: () => void;
 }) {
   const [rounds, setRounds] = useState(2);
-  const [perRound, setPerRound] = useState(4);
-  const [answerTime, setAnswerTime] = useState(s.answerTime || ENCUESTA.answerTime);
+  const [perRound, setPerRound] = useState(ENCUESTA.boardsPerRound);
   const [useAI, setUseAI] = useState(false);
   const [theme, setTheme] = useState('');
   const [busy, setBusy] = useState(false);
@@ -34,7 +33,7 @@ function Lobby({ s, onStart, onNewSession }: {
     setBusy(true);
     setError('');
     try {
-      await onStart({ totalRounds: rounds, boardsPerRound: perRound, answerTime, useAI: useAI && hasAI(), theme });
+      await onStart({ totalRounds: rounds, boardsPerRound: perRound, useAI: useAI && hasAI(), theme });
     } catch (e) {
       setError(`No se pudieron crear tableros con IA (${(e as Error).message}). Desactiva "Nuevos con IA" para usar el banco.`);
     } finally {
@@ -46,16 +45,7 @@ function Lobby({ s, onStart, onNewSession }: {
     <div className="flex flex-col gap-6">
       <div className="flex flex-wrap items-center gap-3">
         <Stepper label="Rondas" value={rounds} set={setRounds} min={1} max={3} />
-        <Stepper label="Tableros por ronda" value={perRound} set={setPerRound} min={1} max={6} />
-        <div className="flex items-center gap-2 bg-surface-high rounded-full pl-5 pr-2 py-2">
-          <span className="text-sm font-semibold text-muted">Para contestar</span>
-          {[15, 20, 30].map(t => (
-            <button key={t} onClick={() => setAnswerTime(t)}
-              className={`px-3 py-1 rounded-full text-sm font-mono font-bold ${answerTime === t ? 'bg-accent text-white' : 'bg-surface-highest text-muted hover:text-on-surface'}`}>
-              {t}s
-            </button>
-          ))}
-        </div>
+        <Stepper label="Tableros por ronda" value={perRound} set={setPerRound} min={1} max={7} />
       </div>
 
       <div className="flex flex-wrap items-center gap-3">
@@ -79,9 +69,10 @@ function Lobby({ s, onStart, onNewSession }: {
 
       <p className="text-sm text-muted font-semibold leading-relaxed">
         2 equipos · {rounds} {rounds === 1 ? 'ronda' : 'rondas'} de {perRound} tableros ({total} en total) · la ronda 2 vale doble{rounds > 2 ? ' y la 3 triple' : ''}.
-        Al empezar cada tablero pasa uno de cada equipo y el primero que toque el botón en su celular contesta. El equipo que gane el
-        mano a mano decide si juega o pasa. Contestan uno por uno manteniendo presionado el botón del celular y diciendo su respuesta;
-        la IA revisa si está en el tablero. Con 3 tachas el otro equipo puede robarse los puntos.
+        En cada tablero pasa uno de cada equipo al frente y el primero que toque el botón en su celular se queda con el tablero.
+        Ese equipo escribe sus respuestas en el celular, uno por uno ({ENCUESTA.answerTime} s cada quien), y la IA revisa si están en el tablero.
+        Con 3 tachas el otro equipo tiene una sola oportunidad de robar: si atina se lleva los puntos; si no, se los queda el equipo que ganó el botón.
+        Gana la ronda quien gane más tableros (empate → más puntos) y ese equipo sortea su premio.
       </p>
 
       {error && <p className="text-sm font-semibold text-bad">{error}</p>}
@@ -130,16 +121,19 @@ function ScoreBox({ s, team, f }: { s: PublicState; team: number; f: FeudView })
   const t = s.teams.find(x => x.id === team);
   const c = TEAM_COLORS[team];
   const hasControl = f.control === team && f.stage !== 'reveal';
-  const answering = f.turnTeam === team && f.stage !== 'decide';
+  const answering = f.turnTeam === team && f.stage !== 'reveal';
   return (
     <div className={`flex-1 min-w-0 rounded-xl p-4 flex items-center gap-4 transition-all ${c.bg} ${answering ? 'ring-4 ring-gold scale-[1.02]' : hasControl ? 'ring-2 ring-white/60' : 'opacity-90'}`}>
       <div className="flex-1 min-w-0 text-white">
         <p className="font-display font-bold text-xl truncate">{t?.name}</p>
         <p className="text-xs font-semibold opacity-90 truncate">
-          {answering ? `Contesta: ${f.speaker}` : hasControl ? 'Tiene el tablero' : `Al frente: ${f.reps[team] ?? ''}`}
+          {answering ? `Contesta: ${f.speaker}` : hasControl ? 'Tiene el tablero' : f.stage === 'buzz' ? `Al frente: ${f.reps[team] ?? ''}` : 'Esperando para robar'}
         </p>
       </div>
-      <span className="font-mono font-bold text-4xl text-white tabular-nums">{t?.score ?? 0}</span>
+      <div className="text-right text-white">
+        <span className="font-mono font-bold text-4xl tabular-nums">{t?.score ?? 0}</span>
+        <p className="text-xs font-semibold opacity-90">{(t?.rounds?.[s.round - 1]?.correct ?? 0)} tableros esta ronda</p>
+      </div>
     </div>
   );
 }
@@ -156,8 +150,8 @@ function Strikes({ count, flashKey }: { count: number; flashKey: number }) {
 function Board({ s, f, canPick, onPick }: { s: PublicState; f: FeudView; canPick: boolean; onPick: (i: number) => void }) {
   const last = f.last;
   const wrongNow = last && last.verdict !== 'correct' && last.verdict !== 'retry';
-  // Tachas grandes: en el mano a mano solo una X; jugando, las que llevan
-  const strikeCount = wrongNow ? (f.stage === 'faceoff' || f.stage === 'buzz' || f.stage === 'decide' ? 1 : Math.max(1, f.strikes)) : 0;
+  // Tachas grandes: jugando, las que llevan; si falló el robo, una
+  const strikeCount = wrongNow ? (f.stage === 'reveal' ? 1 : Math.max(1, f.strikes)) : 0;
   const unclaimedOrder = f.answers.map((a, i) => (a.team === 0 && a.text !== null ? i : -1)).filter(i => i >= 0);
   const half = Math.ceil(f.answers.length / 2);
   const tiles = f.answers.map((a, i) => (
@@ -217,8 +211,8 @@ function SidePanel({ s, f, onAnswerText, update, aiError }: {
   update: (fn: (s: EncuestaState) => EncuestaState) => void; aiError: string;
 }) {
   const teamName = (id: number) => s.teams.find(t => t.id === id)?.name ?? `Equipo ${id}`;
-  const answering = s.phase === 'turn' && (f.stage === 'faceoff' || f.stage === 'play' || f.stage === 'steal');
-  const max = f.stage === 'steal' ? ENCUESTA.stealTime : f.stage === 'decide' ? ENCUESTA.decideTime : f.answerTime;
+  const answering = s.phase === 'turn' && (f.stage === 'play' || f.stage === 'steal');
+  const max = f.stage === 'steal' ? ENCUESTA.stealTime : f.answerTime;
 
   return (
     <aside className="w-80 shrink-0 flex flex-col gap-4 min-h-0">
@@ -244,7 +238,7 @@ function SidePanel({ s, f, onAnswerText, update, aiError }: {
         <div className="bg-surface-high rounded-lg p-5 flex flex-col gap-3 text-center">
           <Img3D name="bell" float className="w-16 h-16 self-center" />
           <p className="font-display font-bold text-3xl">¡Al botón!</p>
-          <p className="text-muted font-semibold">El primero que toque el botón en su celular contesta.</p>
+          <p className="text-muted font-semibold">El primero que toque el botón en su celular se queda con el tablero.</p>
           <p className="text-xs text-muted font-semibold mt-2">Si un celular falla, el conductor marca quién ganó:</p>
           <div className="grid grid-cols-2 gap-2">
             {[1, 2].map(t => (
@@ -256,25 +250,13 @@ function SidePanel({ s, f, onAnswerText, update, aiError }: {
         </div>
       )}
 
-      {s.phase === 'turn' && f.stage === 'decide' && (
-        <div className="bg-surface-high rounded-lg p-5 flex flex-col gap-3 text-center">
-          <p className="font-display font-bold text-2xl"><TeamBadge s={s} teamId={f.control} /> ganó el botón</p>
-          <p className="text-muted font-semibold">¿Juegan el tablero o se lo pasan al otro equipo? Lo eligen en su celular.</p>
-          <div className="self-center"><Ring value={s.countdown} max={max} size={84} /></div>
-          <div className="grid grid-cols-2 gap-2">
-            <button onClick={() => update(cur => decide(cur, true))} className="btn btn-ok !py-2 text-sm">Juegan</button>
-            <button onClick={() => update(cur => decide(cur, false))} className="btn btn-ghost !py-2 text-sm">Pasan</button>
-          </div>
-        </div>
-      )}
-
       {answering && (
         <div className={`rounded-lg p-5 flex flex-col gap-3 ${f.stage === 'steal' ? 'bg-accent-deep' : 'bg-surface-high'}`}>
           {f.stage === 'steal' && <p className="font-display font-bold text-2xl text-gold">¡Oportunidad de robar!</p>}
           <div className="flex items-center gap-4">
             <Ring value={f.judging ? 0 : s.countdown} label={f.judging ? '…' : undefined} max={max} size={84} stroke={s.countdown <= 5 ? '#FF7A6B' : '#F6C453'} />
             <div className="min-w-0">
-              <p className="text-xs text-muted font-semibold">{f.stage === 'faceoff' ? 'Mano a mano' : f.stage === 'steal' ? 'Se ponen de acuerdo y contesta' : 'Contesta'}</p>
+              <p className="text-xs text-muted font-semibold">{f.stage === 'steal' ? 'Se ponen de acuerdo y contesta' : 'Contesta'}</p>
               <p className="font-display font-bold text-2xl truncate">{f.speaker}</p>
               <TeamBadge s={s} teamId={f.turnTeam} className="text-sm" />
             </div>
@@ -282,7 +264,7 @@ function SidePanel({ s, f, onAnswerText, update, aiError }: {
           {f.judging ? (
             <p className="font-semibold text-gold flex items-center gap-2 animate-pulse"><FaRobot /> La IA está revisando…</p>
           ) : (
-            <p className="text-sm text-muted font-semibold flex items-center gap-2"><FaMicrophone className="text-accent-soft shrink-0" /> Mantengan presionado el botón del celular y digan su respuesta.</p>
+            <p className="text-sm text-muted font-semibold flex items-center gap-2"><FaKeyboard className="text-accent-soft shrink-0" /> Escriban su respuesta en el celular del equipo.</p>
           )}
           <TypeAnswer disabled={f.judging} onSend={text => onAnswerText(f.turnTeam, text)} />
           <button onClick={() => update(hostStrike)} disabled={f.judging} className="btn btn-danger !py-2 text-sm"><FaTimes /> Tacha</button>
@@ -308,7 +290,7 @@ function SidePanel({ s, f, onAnswerText, update, aiError }: {
               <p className="font-display font-bold text-2xl"><TeamBadge s={s} teamId={f.winner} /></p>
               <p className="font-display font-bold text-4xl text-gold">+{f.won} puntos</p>
               <p className="text-sm text-muted font-semibold">
-                {f.strikes >= ENCUESTA.strikes ? (f.winner === f.control ? 'No pudieron robar' : '¡Se robaron los puntos!') : '¡Destaparon todo el tablero!'}
+                {f.strikes >= ENCUESTA.strikes ? (f.winner === f.control ? 'No pudieron robar: se queda con el equipo del botón' : '¡Se robaron los puntos!') : '¡Destaparon todo el tablero!'}
               </p>
             </>
           ) : <p className="font-display font-bold text-2xl">Nadie se llevó los puntos</p>}
@@ -331,7 +313,7 @@ export default function EncuestaDashboard({ onStatus }: { onStatus?: StatusFn })
   const updateRef = useRef<(fn: (s: EncuestaState) => EncuestaState) => void>(() => {});
   const [aiError, setAiError] = useState('');
 
-  /** Una respuesta (audio del celular o texto) → transcribir → revisar con la IA → resultado. */
+  /** Una respuesta escrita (celular o conductor) → revisar con la IA → resultado. */
   const handleAnswer = useCallback(async (p: AudioPayload, checkSeq: boolean) => {
     const update = updateRef.current;
     let token = 0;
@@ -351,15 +333,15 @@ export default function EncuestaDashboard({ onStatus }: { onStatus?: StatusFn })
     const finish = (idx: number, heard: string, reason: string, force?: 'retry') =>
       update(cur => (cur.seq === token ? resolveAnswer(cur, p.teamId, idx, heard, reason, force) : cur));
     try {
-      const heard = p.text?.trim() || (p.data ? await transcribe(p.data, p.mime || 'audio/webm', question) : '');
-      if (!heard) { finish(-1, '', 'No se escuchó nada', 'retry'); return; }
+      const heard = p.text?.trim() || '';
+      if (!heard) { finish(-1, '', 'No escribieron nada', 'retry'); return; }
       const j = await judgeAnswer(question, rows, heard);
       setAiError('');
       finish(j.idx, heard, j.reason);
     } catch (e) {
       console.error(e);
       setAiError(`Error de la IA: ${(e as Error).message}`);
-      finish(-1, p.text || '', 'No se pudo revisar, repitan', 'retry');
+      finish(-1, p.text || '', 'No se pudo revisar, vuelvan a mandarla', 'retry');
     }
   }, []);
 
@@ -380,7 +362,7 @@ export default function EncuestaDashboard({ onStatus }: { onStatus?: StatusFn })
     if (v === 'correct') sfx.correct(); else sfx.wrong();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [lastKey]);
-  const buzzKey = f?.stage === 'faceoff' && f.faceoff.length === 0 ? `${s.itemCounter}-${f.buzzTeam}` : '';
+  const buzzKey = f?.stage === 'play' && f.buzzTeam && f.strikes === 0 && !f.last ? `${s.itemCounter}-${f.buzzTeam}` : '';
   useEffect(() => { if (buzzKey) sfx.buzz(); }, [buzzKey]);
   const boardKey = s.phase === 'prep' ? s.itemCounter : 0;
   useEffect(() => { if (boardKey) sfx.fanfare(); }, [boardKey]);
@@ -393,13 +375,21 @@ export default function EncuestaDashboard({ onStatus }: { onStatus?: StatusFn })
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [revealKey]);
 
+  // Si la revisión de una respuesta se queda atorada más de 30 s, que la vuelvan a mandar
+  const judgingKey = f?.judging ? s.seq : 0;
+  useEffect(() => {
+    if (!judgingKey) return;
+    const t = setTimeout(() => update(cur => (cur.seq === judgingKey ? unstickJudging(cur) : cur)), 30000);
+    return () => clearTimeout(t);
+  }, [judgingKey, update]);
+
   if (s.phase === 'lobby') {
     return (
       <Lobby s={s} onNewSession={newSession} onStart={async st => {
         sfx.flip(); // desbloquea el audio con el clic
         const boards = st.useAI ? await generateBoards(st.totalRounds * st.boardsPerRound, st.theme, BOARDS.map(b => b.q)) : undefined;
         update(cur => {
-          const n = startEncuesta(cur, { totalRounds: st.totalRounds, boardsPerRound: st.boardsPerRound, answerTime: st.answerTime, boards });
+          const n = startEncuesta(cur, { totalRounds: st.totalRounds, boardsPerRound: st.boardsPerRound, boards });
           return { ...n, roundCategories: Array.from({ length: n.totalRounds }, (_, i) => multiplierLabel(ENCUESTA.multipliers[Math.min(i, 2)])) };
         });
       }} />
@@ -409,7 +399,7 @@ export default function EncuestaDashboard({ onStatus }: { onStatus?: StatusFn })
   if (s.phase === 'round_end') return <RoundEndScreen s={s} onNext={() => update(nextRoundEncuesta)} />;
   if (!f) return null;
 
-  const canPick = s.phase === 'turn' && (f.stage === 'faceoff' || f.stage === 'play' || f.stage === 'steal');
+  const canPick = s.phase === 'turn' && (f.stage === 'play' || f.stage === 'steal');
 
   return (
     <div className="flex-1 flex flex-col gap-4 min-h-0">

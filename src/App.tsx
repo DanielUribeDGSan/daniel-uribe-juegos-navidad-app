@@ -219,7 +219,7 @@ export default function App() {
               <Img3D name={GAME_META[tab].img} className="w-10 h-10" />
               <h1 className="font-display font-bold text-2xl">{GAME_META[tab].name}</h1>
             </header>
-            <section className={`rounded-xl bg-surface p-6 flex-1 flex flex-col min-h-[560px] ${tab === "RULETA" || tab === "FOTO" ? "shrink-0 basis-auto mb-4" : ""}`}>
+            <section className="rounded-xl bg-surface p-6 grow shrink-0 basis-auto flex flex-col min-h-[560px] mb-4">
               {tab === "PREGUNTAS" && <PreguntasDashboard onStatus={onStatus} />}
               {tab === "MIMICA" && <MimicaDashboard onStatus={onStatus} />}
               {tab === "DIBUJO" && <DibujoDashboard onStatus={onStatus} />}

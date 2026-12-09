@@ -39,7 +39,7 @@ export function PrizeBox({ s }: { s: PublicState }) {
   }, [drawnKey]);
 
   if (!v) return null;
-  const word = s.game === 'subasta' ? 'este almacén' : 'esta ronda';
+  const word = 'esta ronda';
   const pending = v.winners.filter(id => !(id in v.draws));
 
   let body;

@@ -19,10 +19,10 @@ export const GAME_META: Record<GameTab, { name: string; tile: string; about: str
   PREGUNTAS: {
     name: 'Preguntas',
     tile: 'bg-cat-red',
-    subtitle: 'Trivia por turnos',
+    subtitle: 'Trivia todos a la vez',
     img: 'question',
     extra: 'gift',
-    about: 'Son 4 rondas, cada una de un tema distinto. Cada integrante contesta 5 preguntas seguidas en el celular del equipo y luego tiene 5 segundos para pasárselo al siguiente. Gana la ronda el equipo con más respuestas correctas; si empatan, el que contestó más rápido.',
+    about: 'Todos los equipos contestan la misma pregunta al mismo tiempo, cada uno en su celular. Cada integrante contesta 5 seguidas y le pasa el celular al siguiente. 4 rondas, cada una de un tema distinto. Gana la ronda el equipo con más respuestas correctas; si empatan, el que contestó más rápido.',
   },
   MIMICA: {
     name: 'Mímica',
@@ -46,7 +46,7 @@ export const GAME_META: Record<GameTab, { name: string; tile: string; about: str
     subtitle: 'Precios en México',
     img: 'moneybag',
     extra: 'cart',
-    about: 'Sale la foto de un producto o servicio y el equipo escribe en el celular cuánto creen que cuesta en pesos. Si quedan a 5% o menos ganan 1000 puntos; mientras más lejos, menos puntos. Cada integrante adivina 5 y le pasa el celular al siguiente. 4 rondas. Gana la ronda quien quede más cerca; si empatan, el que contestó más rápido.',
+    about: 'Sale la foto de un producto o servicio y todos los equipos escriben al mismo tiempo en su celular cuánto creen que cuesta en pesos. Si quedan a 5% o menos ganan 1000 puntos; mientras más lejos, menos puntos. Cada integrante adivina 5 y le pasa el celular al siguiente. 4 rondas. Gana la ronda quien quede más cerca; si empatan, el que contestó más rápido.',
   },
   SUBASTA: {
     name: 'Subasta de almacenes',
@@ -54,7 +54,7 @@ export const GAME_META: Record<GameTab, { name: string; tile: string; about: str
     subtitle: '¿Tesoro o basura?',
     img: 'package',
     extra: 'key',
-    about: 'Se abre un almacén: se ven algunas cosas y el resto viene en cajas cerradas. Cada equipo puja desde su celular con su dinero (lo que gasten ya no regresa). Al cerrar la subasta se revela todo y cuánto vale. Gana el equipo que termine con más dinero, contando lo que vale lo que compró.',
+    about: 'Cada ronda tiene tantos almacenes como equipos. En cada almacén se ven algunas cosas y el resto viene en cajas cerradas. Los equipos pujan desde su celular con su dinero (lo que gasten ya no regresa) y cada equipo solo puede comprar un almacén por ronda. Gana la ronda quien compró el almacén que le dejó más dinero; quien no compró, no gana. Gana el juego quien termine con más dinero.',
   },
   ENCUESTA: {
     name: 'La Encuesta',
@@ -62,7 +62,7 @@ export const GAME_META: Record<GameTab, { name: string; tile: string; about: str
     subtitle: 'Le preguntamos a 100 personas',
     img: 'bell',
     extra: 'star',
-    about: 'Dos equipos adivinan las 7 respuestas más populares de una encuesta. Uno de cada equipo pasa al frente y el primero que toca el botón en su celular contesta; quien gane decide si juega o pasa. Contestan uno por uno manteniendo presionado el botón y diciendo su respuesta en voz alta: la IA revisa si está en el tablero. Con 3 tachas el otro equipo puede robarse los puntos. 2 rondas de 4 tableros; la segunda vale doble.',
+    about: 'Dos equipos adivinan las 7 respuestas más populares de una encuesta. Uno de cada equipo pasa al frente y el primero que toca el botón en su celular se queda con el tablero. Ese equipo escribe sus respuestas en el celular (30 s cada uno) y la IA revisa si están en el tablero. Con 3 tachas el otro equipo tiene una oportunidad de robar; si falla, los puntos son del equipo del botón. 2 rondas de 5 tableros (la segunda vale doble): gana la ronda quien gane más tableros.',
   },
   FOTO: {
     name: 'Foto navideña',

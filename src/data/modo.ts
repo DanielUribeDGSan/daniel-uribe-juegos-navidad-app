@@ -5,5 +5,6 @@
 // 🎄 Para Navidad: cámbialo a false y vuelve a compilar la app.
 export const MODO_PRUEBA = true;
 
-/** Llave de localStorage separada en modo prueba. */
-export const llave = (key: string) => (MODO_PRUEBA ? `${key}__prueba` : key);
+// Cambiar PRUEBA_VERSION reinicia todo lo guardado en modo prueba (partidas, premios, ruleta y foto).
+const PRUEBA_VERSION = 2;
+export const llave = (key: string) => (MODO_PRUEBA ? `${key}__prueba${PRUEBA_VERSION}` : key);
