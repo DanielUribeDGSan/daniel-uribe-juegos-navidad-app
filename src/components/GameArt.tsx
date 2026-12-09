@@ -1,7 +1,7 @@
 // Ilustraciones 3D navideñas (Microsoft Fluent 3D, licencia MIT) guardadas en public/assets/3d.
 import type { CSSProperties, ReactElement } from 'react';
 
-export type GameTab = 'PREGUNTAS' | 'MIMICA' | 'DIBUJO' | 'PRECIO' | 'SUBASTA' | 'ENCUESTA' | 'RULETA';
+export type GameTab = 'PREGUNTAS' | 'MIMICA' | 'DIBUJO' | 'PRECIO' | 'SUBASTA' | 'ENCUESTA' | 'FOTO' | 'RULETA';
 
 export type Img3DName =
   | 'bell' | 'candle' | 'cart' | 'key' | 'moneybag' | 'package' | 'cookie' | 'crayon' | 'deer' | 'gift' | 'masks' | 'palette' | 'phone' | 'popper' | 'question'
@@ -22,7 +22,7 @@ export const GAME_META: Record<GameTab, { name: string; tile: string; about: str
     subtitle: 'Trivia por turnos',
     img: 'question',
     extra: 'gift',
-    about: 'Son 4 rondas, cada una de un tema distinto. Cada integrante contesta 5 preguntas seguidas en el celular del equipo y luego tiene 5 segundos para pasárselo al siguiente. Mientras más rápido contesten, más puntos.',
+    about: 'Son 4 rondas, cada una de un tema distinto. Cada integrante contesta 5 preguntas seguidas en el celular del equipo y luego tiene 5 segundos para pasárselo al siguiente. Gana la ronda el equipo con más respuestas correctas; si empatan, el que contestó más rápido.',
   },
   MIMICA: {
     name: 'Mímica',
@@ -30,7 +30,7 @@ export const GAME_META: Record<GameTab, { name: string; tile: string; about: str
     subtitle: 'Actúa sin hablar',
     img: 'masks',
     extra: 'santa',
-    about: 'Cada integrante actúa 5 palabras seguidas que ve en el celular y su equipo adivina; el equipo anterior valida desde su celular. Luego hay 5 segundos para pasar el celular. 4 rondas con temas distintos; gana el equipo que tarde menos.',
+    about: 'Cada integrante actúa 5 palabras seguidas que ve en el celular y su equipo adivina; el equipo anterior valida desde su celular. Luego hay 5 segundos para pasar el celular. 4 rondas con temas distintos. Pasar una palabra suma 20 s. Gana la ronda el equipo que adivine más; si empatan, el que tarde menos.',
   },
   DIBUJO: {
     name: 'Dibujo',
@@ -38,7 +38,7 @@ export const GAME_META: Record<GameTab, { name: string; tile: string; about: str
     subtitle: 'Dibuja en el celular',
     img: 'palette',
     extra: 'crayon',
-    about: 'Cada integrante dibuja 5 cosas seguidas en el celular y el dibujo sale en esta pantalla. Su equipo grita respuestas y el equipo anterior valida. Luego hay 5 segundos para pasar el celular. 4 rondas con temas distintos; gana el equipo que tarde menos.',
+    about: 'Cada integrante dibuja 5 cosas seguidas en el celular y el dibujo sale en esta pantalla. Su equipo grita respuestas y el equipo anterior valida. Luego hay 5 segundos para pasar el celular. 4 rondas con temas distintos. Pasar un dibujo suma 20 s. Gana la ronda el equipo que adivine más; si empatan, el que tarde menos.',
   },
   PRECIO: {
     name: 'Atínale al precio',
@@ -46,7 +46,7 @@ export const GAME_META: Record<GameTab, { name: string; tile: string; about: str
     subtitle: 'Precios en México',
     img: 'moneybag',
     extra: 'cart',
-    about: 'Sale la foto de un producto o servicio y el equipo escribe en el celular cuánto creen que cuesta en pesos. Si quedan a 5% o menos ganan 1000 puntos; mientras más lejos, menos puntos. Cada integrante adivina 5 y le pasa el celular al siguiente. 4 rondas.',
+    about: 'Sale la foto de un producto o servicio y el equipo escribe en el celular cuánto creen que cuesta en pesos. Si quedan a 5% o menos ganan 1000 puntos; mientras más lejos, menos puntos. Cada integrante adivina 5 y le pasa el celular al siguiente. 4 rondas. Gana la ronda quien quede más cerca; si empatan, el que contestó más rápido.',
   },
   SUBASTA: {
     name: 'Subasta de almacenes',
@@ -64,13 +64,21 @@ export const GAME_META: Record<GameTab, { name: string; tile: string; about: str
     extra: 'star',
     about: 'Dos equipos adivinan las 7 respuestas más populares de una encuesta. Uno de cada equipo pasa al frente y el primero que toca el botón en su celular contesta; quien gane decide si juega o pasa. Contestan uno por uno manteniendo presionado el botón y diciendo su respuesta en voz alta: la IA revisa si está en el tablero. Con 3 tachas el otro equipo puede robarse los puntos. 2 rondas de 4 tableros; la segunda vale doble.',
   },
+  FOTO: {
+    name: 'Foto navideña',
+    tile: 'bg-cat-blue',
+    subtitle: 'La IA elige la mejor',
+    img: 'sparkles',
+    extra: 'trophy',
+    about: 'Una sola ronda y cada quien juega solo. Todos escanean el QR, escriben su nombre y toman una foto con la cámara del celular (no se puede subir de la galería). Las fotos salen en esta pantalla y la IA elige el 1.º, 2.º y 3.º lugar por lo bonita que es la foto, sin importar la calidad de la cámara.',
+  },
   RULETA: {
-    name: 'Ruleta',
+    name: 'Ruleta de regalos',
     tile: 'bg-cat-pine',
-    subtitle: 'Tragamonedas',
-    img: 'slot',
-    extra: 'star',
-    about: 'Tragamonedas navideño para jugar entre rondas.',
+    subtitle: 'Intercambio al azar',
+    img: 'gift',
+    extra: 'tree',
+    about: 'Elige el regalo que se va a sortear y gira la esfera: sale un papelito con el nombre del ganador. Quien ya ganó sale de la esfera, así que cada invitado se lleva un solo regalo.',
   },
 };
 
@@ -82,7 +90,8 @@ export const DibujoArt = art('palette');
 export const PrecioArt = art('moneybag');
 export const SubastaArt = art('package');
 export const EncuestaArt = art('bell');
-export const RuletaArt = art('slot');
+export const FotoArt = art('sparkles');
+export const RuletaArt = art('gift');
 
 export const GAME_ART: Record<GameTab, (p: { className?: string }) => ReactElement> = {
   PREGUNTAS: PreguntasArt,
@@ -91,6 +100,7 @@ export const GAME_ART: Record<GameTab, (p: { className?: string }) => ReactEleme
   PRECIO: PrecioArt,
   SUBASTA: SubastaArt,
   ENCUESTA: EncuestaArt,
+  FOTO: FotoArt,
   RULETA: RuletaArt,
 };
 

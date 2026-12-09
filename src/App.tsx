@@ -1,7 +1,8 @@
 import { useCallback, useState } from "react";
-import { FaArrowLeft, FaExpand, FaHome, FaPlay, FaQuestion, FaTheaterMasks, FaPaintBrush, FaDice, FaTags, FaWarehouse, FaPoll } from "react-icons/fa";
+import { FaArrowLeft, FaExpand, FaHome, FaPlay, FaQuestion, FaTheaterMasks, FaPaintBrush, FaGift, FaCamera, FaTags, FaWarehouse, FaPoll } from "react-icons/fa";
 import type { IconType } from "react-icons";
-import SlotMachine from "./components/SlotMachine";
+import RuletaRegalos from "./components/ruleta/RuletaRegalos";
+import FotoDashboard from "./components/foto/FotoDashboard";
 import PreguntasDashboard from "./components/preguntas/PreguntasDashboard";
 import MimicaDashboard from "./components/mimica/MimicaDashboard";
 import DibujoDashboard from "./components/dibujo/DibujoDashboard";
@@ -21,7 +22,8 @@ const TABS: { id: GameTab; Icon: IconType }[] = [
   { id: "PRECIO", Icon: FaTags },
   { id: "SUBASTA", Icon: FaWarehouse },
   { id: "ENCUESTA", Icon: FaPoll },
-  { id: "RULETA", Icon: FaDice },
+  { id: "FOTO", Icon: FaCamera },
+  { id: "RULETA", Icon: FaGift },
 ];
 
 function toggleFullscreen() {
@@ -63,7 +65,7 @@ function DetailPanel({ tab, status }: { tab: GameTab; status: HostStatus | null 
         <h3 className="font-display font-semibold text-lg">Acerca de</h3>
         <p className="text-muted text-sm leading-relaxed">{meta.about}</p>
       </div>
-      {tab !== "RULETA" && <PrizeTable />}
+      {tab !== "RULETA" && tab !== "FOTO" && <PrizeTable />}
 
       {status && (
         <>
@@ -211,14 +213,15 @@ export default function App() {
               <Img3D name={GAME_META[tab].img} className="w-10 h-10" />
               <h1 className="font-display font-bold text-2xl">{GAME_META[tab].name}</h1>
             </header>
-            <section className="rounded-xl bg-surface p-6 flex-1 flex flex-col min-h-[560px]">
+            <section className={`rounded-xl bg-surface p-6 flex-1 flex flex-col min-h-[560px] ${tab === "RULETA" || tab === "FOTO" ? "shrink-0 basis-auto mb-4" : ""}`}>
               {tab === "PREGUNTAS" && <PreguntasDashboard onStatus={onStatus} />}
               {tab === "MIMICA" && <MimicaDashboard onStatus={onStatus} />}
               {tab === "DIBUJO" && <DibujoDashboard onStatus={onStatus} />}
               {tab === "PRECIO" && <PrecioDashboard onStatus={onStatus} />}
               {tab === "SUBASTA" && <SubastaDashboard onStatus={onStatus} />}
               {tab === "ENCUESTA" && <EncuestaDashboard onStatus={onStatus} />}
-              {tab === "RULETA" && <SlotMachine />}
+              {tab === "FOTO" && <FotoDashboard />}
+              {tab === "RULETA" && <RuletaRegalos key="reset-1" />}
             </section>
           </>
         )}

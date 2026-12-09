@@ -46,7 +46,7 @@ export function PrizeBox({ s }: { s: PublicState }) {
   if (!v.winners.length) {
     body = (
       <p className="text-sm text-muted font-semibold">
-        {s.game === 'subasta' ? 'Nadie ganó dinero con este almacén' : 'Nadie ganó esta ronda'}: su premio se queda en la mesa.
+        {s.game === 'subasta' ? 'Este almacén no da premio (nadie lo compró o quien lo compró no quedó en primer lugar en dinero)' : 'Nadie ganó esta ronda: su premio se queda en la mesa.'}
       </p>
     );
   } else {

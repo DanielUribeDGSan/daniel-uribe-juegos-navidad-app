@@ -51,6 +51,10 @@ export const sfx = {
       [523, 659, 784, 1047].forEach((f, i) => tone(f, i * 0.12, 0.45, 'triangle', 0.22));
     } catch { /* sin audio */ }
   },
+  /** Clic de la ruleta al girar. */
+  tick() {
+    try { tone(1900, 0, 0.035, 'square', 0.04); } catch { /* sin audio */ }
+  },
   /** Se destapa una respuesta que nadie dijo. */
   flip() {
     try { tone(660, 0, 0.25, 'sine', 0.12, 990); } catch { /* sin audio */ }

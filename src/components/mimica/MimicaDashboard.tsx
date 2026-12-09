@@ -19,7 +19,7 @@ export const CFG: GameConfig = {
   switchTime: 5,
   usesValidator: true,
   timed: true,
-  passPenalty: 30,
+  passPenalty: 20,
   defaultPerPlayer: 5,
   defaultRounds: 4,
   categories: CATEGORIES,
@@ -52,7 +52,7 @@ export function TurnClock({ s }: { s: PublicState }) {
 export function HostWordButtons({ onCorrect, onPass }: { onCorrect: () => void; onPass: () => void }) {
   return (
     <div className="flex flex-wrap justify-center gap-3">
-      <button onClick={onPass} className="btn btn-ghost"><FaForward /> Pasar (+30s)</button>
+      <button onClick={onPass} className="btn btn-ghost"><FaForward /> Pasar (+20s)</button>
       <button onClick={onCorrect} className="btn btn-ok"><FaCheck /> Correcto (manual)</button>
     </div>
   );

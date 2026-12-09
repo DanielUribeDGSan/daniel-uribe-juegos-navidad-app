@@ -214,6 +214,7 @@ export const resolveItem = (
       points = pricePoints(guess, actual);
       correct = actual > 0 && Math.abs(guess - actual) / actual <= 0.1;
     }
+    answerTime = kind === 'guess' ? cfg.itemTime - s.countdown : cfg.itemTime;
     reveal = s.price?.name ?? '';
   } else {
     correct = kind === 'correct';

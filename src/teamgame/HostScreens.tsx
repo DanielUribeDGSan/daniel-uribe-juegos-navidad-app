@@ -8,7 +8,7 @@ import { WEB_URL } from '../supabase';
 import { Img3D } from '../components/GameArt';
 import { GameConfig, GameSettings, HostState, defaultRoundCategories } from './engine';
 import {
-  GameKind, Phase, PublicState, RoundStat, TEAM_COLORS, TeamState, formatMoney, formatTime, isScored, memberCount, memberName, rankTeams,
+  GameKind, Phase, PublicState, RoundStat, TEAM_COLORS, TeamState, formatMoney, formatTime, memberCount, memberName, rankTeams,
   roundStat, scoreLabel, signedMoney, teamProfit, winnersOf,
 } from './protocol';
 import { compareRound, roundWinners } from './prizes';
@@ -40,7 +40,7 @@ export const scoreDetail = (s: PublicState, t: TeamState) => {
     case 'subasta': return `Ganancia ${signedMoney(teamProfit(t))} · Efectivo ${formatMoney(t.cash)} · Mercancía ${formatMoney(t.score)}`;
     case 'mimica': case 'dibujo': return `${t.correct} adivinadas · ${formatTime(t.timeSec)}`;
     case 'preguntas': return `${t.correct} correctas · contestaron en ${t.timeSec} s`;
-    case 'precio': return 'Suma de qué tan cerca quedaron';
+    case 'precio': return `Qué tan cerca quedaron · contestaron en ${t.timeSec} s`;
     case 'encuesta': return `${t.correct} respuestas destapadas`;
     default: return `${t.correct} aciertos`;
   }
@@ -53,18 +53,19 @@ const ROUND_WORD: Partial<Record<GameKind, string>> = { subasta: 'Almacén' };
 /** Texto del marcador de una ronda. */
 export const roundLabel = (game: GameKind, r: RoundStat) => {
   switch (game) {
-    case 'mimica': case 'dibujo': return formatTime(r.time);
+    case 'mimica': case 'dibujo': return `${r.correct} ✓ · ${formatTime(r.time)}`;
     case 'preguntas': return `${r.correct} ✓ · ${r.time} s`;
+    case 'precio': return `${r.points} pts · ${r.time} s`;
     case 'subasta': return signedMoney(r.points);
     default: return `${r.points} pts`;
   }
 };
 
 const roundHint = (game: GameKind) =>
-  game === 'mimica' || game === 'dibujo' ? 'Gana la ronda quien tarde menos (los "pasar" suman 30 s).'
+  game === 'mimica' || game === 'dibujo' ? 'Gana la ronda quien adivine más; si empatan, quien tardó menos (cada "pasar" suma 20 s).'
     : game === 'preguntas' ? 'Gana la ronda quien tenga más correctas; si empatan, quien contestó más rápido.'
-    : game === 'precio' ? 'Más puntos = quedaron más cerca del precio.'
-    : game === 'subasta' ? 'Ganancia = lo que valía el almacén menos lo que pagaron.'
+    : game === 'precio' ? 'Gana quien quedó más cerca del precio; si empatan, quien contestó más rápido.'
+    : game === 'subasta' ? 'El premio es para quien compró el almacén, solo si quedó en primer lugar en dinero (efectivo + lo que vale lo que compró).'
     : '';
 
 /** Tabla de una ronda: cómo le fue a cada equipo y quién la ganó. */
@@ -82,9 +83,8 @@ export function RoundTable({ s, round }: { s: PublicState; round: number }) {
         return (
           <div key={t.id} className={`flex items-center gap-3 rounded-md px-3 py-2 ${best ? 'bg-gold/15 ring-1 ring-gold' : ''}`}>
             <TeamBadge s={s} teamId={t.id} className="flex-1 min-w-0 truncate" />
-            {(s.game === 'mimica' || s.game === 'dibujo') && <span className="text-xs text-muted font-semibold">{r.correct} adivinadas</span>}
             <span className="font-mono font-bold tabular-nums">{roundLabel(s.game, r)}</span>
-            {best && <span className="text-xs font-bold text-gold">{winners.length > 1 ? 'EMPATE' : s.game === 'mimica' || s.game === 'dibujo' || s.game === 'preguntas' ? 'MÁS RÁPIDO' : 'GANÓ'}</span>}
+            {best && <span className="text-xs font-bold text-gold">{winners.length > 1 ? 'EMPATE' : 'GANÓ'}</span>}
           </div>
         );
       })}
@@ -120,7 +120,7 @@ export function RoundsGrid({ s }: { s: PublicState }) {
           ))}
         </tbody>
       </table>
-      <p className="text-xs text-muted font-semibold mt-1">En dorado: {s.game === 'subasta' ? 'quién compró cada almacén' : 'quién ganó cada ronda'}.</p>
+      <p className="text-xs text-muted font-semibold mt-1">En dorado: {s.game === 'subasta' ? 'quién ganó premio en cada almacén' : 'quién ganó cada ronda'}.</p>
     </div>
   );
 }
@@ -161,7 +161,7 @@ export const toStatus = (s: PublicState): HostStatus => {
     rows: rankTeams(s).filter(t => t.joined).map(t => ({
       teamId: t.id,
       name: t.name,
-      value: s.game === 'subasta' ? scoreLabel(s.game, t) : isScored(s.game) ? `${t.score}` : scoreLabel(s.game, t),
+      value: s.game === 'precio' || s.game === 'encuesta' ? `${t.score}` : scoreLabel(s.game, t),
       detail: scoreDetail(s, t),
     })),
   };
@@ -383,11 +383,11 @@ export function SwitchScreen({ s, switchTime, onSkip }: { s: PublicState; switch
 /* ---------- RANKING ---------- */
 
 const WIN_RULE: Record<GameKind, string> = {
-  mimica: 'Gana el equipo que tarde menos en total (cada "pasar" o tiempo agotado suma 30 s).',
-  dibujo: 'Gana el equipo que tarde menos en total (cada "pasar" o tiempo agotado suma 30 s).',
-  preguntas: 'Cada correcta vale 1000 puntos + un bono por contestar rápido. Gana quien sume más.',
-  precio: 'Cada producto da hasta 1000 puntos según qué tan cerca quedaron. Gana quien sume más.',
-  subasta: 'Gana el equipo con más ganancia: lo que valían sus almacenes menos lo que pagaron.',
+  mimica: 'Gana el equipo que adivine más; si empatan, el que tardó menos (cada "pasar" o tiempo agotado suma 20 s).',
+  dibujo: 'Gana el equipo que adivine más; si empatan, el que tardó menos (cada "pasar" o tiempo agotado suma 20 s).',
+  preguntas: 'Gana el equipo con más respuestas correctas; si empatan, el que contestó más rápido.',
+  precio: 'Cada producto da hasta 1000 puntos según qué tan cerca quedaron. Gana quien sume más; si empatan, el más rápido.',
+  subasta: 'Gana el equipo con más dinero: lo que le sobró más lo que valen los almacenes que compró.',
   encuesta: 'Gana el equipo con más puntos.',
 };
 

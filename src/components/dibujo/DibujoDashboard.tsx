@@ -19,7 +19,7 @@ export const CFG: GameConfig = {
   switchTime: 5,
   usesValidator: true,
   timed: true,
-  passPenalty: 30,
+  passPenalty: 20,
   defaultPerPlayer: 5,
   defaultRounds: 4,
   categories: CATEGORIES,

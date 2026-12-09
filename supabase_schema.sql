@@ -129,3 +129,17 @@ CREATE POLICY "Allow all operations for dibujo_game_state" ON dibujo_game_state 
 ALTER PUBLICATION supabase_realtime ADD TABLE dibujo_sessions;
 ALTER PUBLICATION supabase_realtime ADD TABLE dibujo_players;
 ALTER PUBLICATION supabase_realtime ADD TABLE dibujo_game_state;
+
+-- 16. Foto navideña: permisos del bucket de fotos (bucket-fotos-juegos, público)
+--     Los celulares suben su foto y la pantalla principal la ve y la borra al final.
+create policy "fotos juegos: subir" on storage.objects
+  for insert to anon, authenticated with check (bucket_id = 'bucket-fotos-juegos');
+create policy "fotos juegos: ver" on storage.objects
+  for select to anon, authenticated using (bucket_id = 'bucket-fotos-juegos');
+create policy "fotos juegos: borrar" on storage.objects
+  for delete to anon, authenticated using (bucket_id = 'bucket-fotos-juegos');
+
+-- Solo JPG de hasta 5 MB (la web ya manda fotos de ~0.5 MB)
+update storage.buckets
+  set file_size_limit = 5242880, allowed_mime_types = array['image/jpeg']
+  where id = 'bucket-fotos-juegos';

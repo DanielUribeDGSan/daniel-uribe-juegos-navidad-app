@@ -6,7 +6,7 @@
  * (o desde la pantalla) un número al azar de los paquetes que quedan y va por él.
  */
 import { useSyncExternalStore } from 'react';
-import { GameKind, PrizeView, PublicState, RoundStat, roundStat } from './protocol';
+import { GameKind, PrizeView, PublicState, RoundStat, roundStat, teamWorth } from './protocol';
 
 export const COIN = 10;
 
@@ -103,20 +103,34 @@ const timed = (g: GameKind) => g === 'mimica' || g === 'dibujo';
 
 /** ¿El equipo hizo algo en la ronda como para ganarla? */
 const qualifies = (g: GameKind, r: RoundStat) =>
-  timed(g) ? r.time > 0 || r.correct > 0 : g === 'preguntas' ? r.correct > 0 : r.points > 0;
+  timed(g) ? r.correct > 0 : g === 'preguntas' ? r.correct > 0 : r.points > 0;
 
-/** Comparador de una ronda: negativo = `a` fue mejor. */
+/**
+ * Comparador de una ronda: negativo = `a` fue mejor.
+ *  - preguntas / mímica / dibujo: más correctas; empate → menos tiempo
+ *  - precio: más puntos (más cerca del precio); empate → menos tiempo en contestar
+ *  - encuesta: más puntos
+ */
 export const compareRound = (game: GameKind) => (a: RoundStat, b: RoundStat) => {
-  if (timed(game)) return a.time - b.time || b.correct - a.correct;
-  if (game === 'preguntas') return b.correct - a.correct || a.time - b.time;
+  if (timed(game) || game === 'preguntas') return b.correct - a.correct || a.time - b.time;
+  if (game === 'precio') return b.points - a.points || a.time - b.time;
   return b.points - a.points;
 };
 
 /**
- * Equipos que ganaron la ronda (más de uno = empate; ninguno si nadie hizo nada,
- * por ejemplo en la subasta si quien compró perdió dinero).
+ * Equipos que ganaron la ronda (más de uno = empate; ninguno si nadie hizo nada).
+ * Subasta: el premio del almacén solo lo gana el equipo que lo compró, y solo si al terminar
+ * quedó en primer lugar en dinero (efectivo + lo que vale lo que compró). Si nadie lo compró
+ * o quien lo compró no quedó primero, ese almacén no da premio.
  */
 export const roundWinners = (s: PublicState, round: number): number[] => {
+  if (s.game === 'subasta') {
+    const teams = s.teams.slice(0, s.numTeams);
+    const buyer = teams.find(t => roundStat(t, round).correct > 0);
+    if (!buyer) return [];
+    const best = Math.max(...teams.map(teamWorth));
+    return teamWorth(buyer) >= best ? [buyer.id] : [];
+  }
   const teams = s.teams.slice(0, s.numTeams).map(t => ({ id: t.id, r: roundStat(t, round) })).filter(x => qualifies(s.game, x.r));
   if (!teams.length) return [];
   const cmp = compareRound(s.game);
