@@ -1,6 +1,7 @@
 import { useCallback, useState } from "react";
-import { FaArrowLeft, FaExpand, FaHome, FaPlay, FaQuestion, FaTheaterMasks, FaPaintBrush, FaGift, FaCamera, FaTags, FaWarehouse, FaPoll } from "react-icons/fa";
+import { FaArrowLeft, FaExpand, FaHome, FaPlay, FaQuestion, FaTheaterMasks, FaPaintBrush, FaGift, FaCamera, FaTags, FaWarehouse, FaPoll, FaVolumeMute, FaVolumeUp } from "react-icons/fa";
 import type { IconType } from "react-icons";
+import { say, setVozActiva, stopVoice, vozActiva } from "./teamgame/narrator";
 import RuletaRegalos from "./components/ruleta/RuletaRegalos";
 import FotoDashboard from "./components/foto/FotoDashboard";
 import PreguntasDashboard from "./components/preguntas/PreguntasDashboard";
@@ -137,6 +138,7 @@ function HomePanel() {
 export default function App() {
   // null = inicio (tarjetas de juegos)
   const [tab, setTab] = useState<GameTab | null>(null);
+  const [voz, setVoz] = useState(vozActiva);
   const [status, setStatus] = useState<HostStatus | null>(null);
   const onStatus = useCallback((s: HostStatus) => setStatus(s), []);
 
@@ -179,6 +181,11 @@ export default function App() {
             </button>
           ))}
           <div className="flex-1" />
+          <button title={voz ? 'Silenciar al presentador' : 'Activar la voz del presentador'}
+            onClick={() => { const on = !voz; setVozActiva(on); setVoz(on); if (on) say('¡Hola, familia! Yo seré su presentador.', true); else stopVoice(); }}
+            className="w-12 h-12 rounded-md flex items-center justify-center text-muted hover:text-on-surface hover:bg-surface-high transition-colors">
+            {voz ? <FaVolumeUp /> : <FaVolumeMute />}
+          </button>
           <button title="Pantalla completa" onClick={toggleFullscreen}
             className="w-12 h-12 rounded-md flex items-center justify-center text-muted hover:text-on-surface hover:bg-surface-high transition-colors">
             <FaExpand />

@@ -22,6 +22,9 @@ function tone(freq: number, start: number, dur: number, type: OscillatorType = '
   o.stop(t0 + dur + 0.05);
 }
 
+/** Contexto de audio compartido (la voz del presentador también suena por aquí). */
+export const audioCtx = () => ac();
+
 export const sfx = {
   /** Respuesta correcta: campanazo. */
   correct() {
@@ -54,6 +57,18 @@ export const sfx = {
   /** Clic de la ruleta al girar. */
   tick() {
     try { tone(1900, 0, 0.035, 'square', 0.04); } catch { /* sin audio */ }
+  },
+  /** Quedan 10 segundos: dos campanadas. */
+  warn() {
+    try { tone(988, 0, 0.18, 'square', 0.12); tone(988, 0.22, 0.18, 'square', 0.12); } catch { /* sin audio */ }
+  },
+  /** Últimos segundos: pitido corto. */
+  countdown() {
+    try { tone(1320, 0, 0.09, 'square', 0.1); } catch { /* sin audio */ }
+  },
+  /** Se acabó el tiempo. */
+  timeUp() {
+    try { tone(440, 0, 0.9, 'sawtooth', 0.18, 220); } catch { /* sin audio */ }
   },
   /** Se destapa una respuesta que nadie dijo. */
   flip() {

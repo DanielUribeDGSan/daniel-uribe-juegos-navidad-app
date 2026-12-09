@@ -1,3 +1,4 @@
+import { useNarrator } from './narrator';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { RealtimeChannel } from '@supabase/supabase-js';
 import { supabase } from '../supabase';
@@ -155,6 +156,8 @@ export function useHost<S extends PublicState>(logic: HostLogic<S>, extraEvents:
     lastSeen.current = {};
     commit(logic.initial(randomSessionId()));
   }, [logic, commit]);
+
+  useNarrator(state);
 
   return { state, update, send, newSession };
 }

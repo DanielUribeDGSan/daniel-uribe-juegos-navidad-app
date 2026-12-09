@@ -130,20 +130,21 @@ export default function DibujoDashboard({ onStatus }: { onStatus?: StatusFn }) {
         <TurnHeader s={s} onExit={() => update(backToLobby)} right={<TurnClock s={s} />} />
         <TurnProgress s={s} />
       <LiveRound s={s} />
-        <div className="flex-1 flex gap-6 min-h-[420px]">
+        {/* Alto fijo al tamaño de la ventana: el dibujo completo se ve sin hacer scroll */}
+        <div className="flex gap-6 shrink-0" style={{ height: 'max(340px, calc(100vh - 400px))' }}>
           {/* Mismo formato 3:4 que el lienzo del celular para que el dibujo no se deforme */}
-          <div className="flex-1 flex items-center justify-center min-h-0">
+          <div className="flex-1 flex items-center justify-center min-h-0 h-full">
             <canvas
               ref={canvasRef}
               width={900}
               height={1200}
-              className="bg-white rounded-xl pointer-events-none max-w-full max-h-full"
+              className="bg-white rounded-xl pointer-events-none max-w-full"
               style={{ aspectRatio: '3 / 4', height: '100%' }}
             />
           </div>
-          <div className="w-72 shrink-0 flex flex-col gap-4">
-            <div className="tile bg-cat-blue p-5 text-white flex flex-col items-center gap-3">
-              <div className="bg-bg/40 rounded-full p-1.5"><Ring value={s.countdown} max={CFG.itemTime} size={130} stroke={s.countdown <= 10 ? '#FF7A6B' : '#FFFFFF'} /></div>
+          <div className="w-72 shrink-0 flex flex-col gap-3 min-h-0 overflow-y-auto">
+            <div className="tile bg-cat-blue p-4 text-white flex flex-col items-center gap-2">
+              <div className="bg-bg/40 rounded-full p-1.5"><Ring value={s.countdown} max={CFG.itemTime} size={110} stroke={s.countdown <= 10 ? '#FF7A6B' : '#FFFFFF'} /></div>
               <p className="font-display font-semibold text-lg text-center">¡Adivinen el dibujo!</p>
             </div>
             <div className="bg-surface-high rounded-lg p-4 text-sm font-semibold text-muted flex flex-col gap-1">
