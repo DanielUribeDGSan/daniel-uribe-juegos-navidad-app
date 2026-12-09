@@ -1,5 +1,5 @@
 import { useCallback, useState } from "react";
-import { FaExpand, FaPlay, FaQuestion, FaTheaterMasks, FaPaintBrush, FaDice, FaTags, FaWarehouse, FaPoll } from "react-icons/fa";
+import { FaArrowLeft, FaExpand, FaHome, FaPlay, FaQuestion, FaTheaterMasks, FaPaintBrush, FaDice, FaTags, FaWarehouse, FaPoll } from "react-icons/fa";
 import type { IconType } from "react-icons";
 import SlotMachine from "./components/SlotMachine";
 import PreguntasDashboard from "./components/preguntas/PreguntasDashboard";
@@ -104,19 +104,42 @@ function DetailPanel({ tab, status }: { tab: GameTab; status: HostStatus | null 
   );
 }
 
+/** Panel lateral en el inicio (todavía no eligen juego). */
+function HomePanel() {
+  return (
+    <div className="h-full rounded-xl bg-surface p-6 flex flex-col gap-6 overflow-y-auto custom-scrollbar">
+      <div className="tile bg-cat-pine h-44 flex items-center justify-center shrink-0">
+        <Img3D name="santa" float className="w-32 h-32" />
+        <Img3D name="gift" className="absolute left-4 bottom-3 w-16 h-16 -rotate-12" />
+        <Img3D name="snowflake" className="absolute right-5 top-4 w-9 h-9 opacity-90" />
+      </div>
+      <div>
+        <h2 className="font-display font-bold text-2xl">Juegos de Navidad</h2>
+        <p className="text-muted text-sm font-semibold">Un celular por equipo</p>
+      </div>
+      <div className="flex flex-col gap-2">
+        <h3 className="font-display font-semibold text-lg">¿Cómo se juega?</h3>
+        <p className="text-muted text-sm leading-relaxed">
+          Elijan un juego en las tarjetas o en el menú de la izquierda. Cada equipo escanea su QR con un solo celular,
+          anota a sus integrantes y se lo van pasando cuando les toque.
+        </p>
+      </div>
+    </div>
+  );
+}
+
 export default function App() {
-  const [tab, setTab] = useState<GameTab>("PREGUNTAS");
+  // null = inicio (tarjetas de juegos)
+  const [tab, setTab] = useState<GameTab | null>(null);
   const [status, setStatus] = useState<HostStatus | null>(null);
   const onStatus = useCallback((s: HostStatus) => setStatus(s), []);
 
-  const selectTab = (t: GameTab) => {
+  const selectTab = (t: GameTab | null) => {
     if (t === tab) return;
     setStatus(null);
     setTab(t);
+    document.querySelector("main")?.scrollTo({ top: 0 });
   };
-
-  // En pleno juego escondemos las tarjetas para dar espacio a la partida.
-  const showCards = tab === "RULETA" || !status || status.phase === "lobby";
 
   return (
     <div className="relative grid grid-cols-[100px_1fr_364px] h-screen text-on-surface font-body">
@@ -124,7 +147,16 @@ export default function App() {
       {/* Riel izquierdo */}
       <nav className="relative z-10 p-4 pr-0">
         <div className="h-full rounded-xl bg-surface flex flex-col items-center py-6 gap-3">
-          <LogoMark className="w-12 h-12 mb-6" />
+          <button title="Inicio" onClick={() => selectTab(null)} className="mb-6 rounded-md transition-transform hover:scale-105">
+            <LogoMark className="w-12 h-12" />
+          </button>
+          <button
+            title="Inicio"
+            onClick={() => selectTab(null)}
+            className={`w-12 h-12 rounded-md flex items-center justify-center text-lg transition-colors ${tab === null ? "bg-accent text-white shadow-lg shadow-accent/30" : "text-muted hover:text-on-surface hover:bg-surface-high"}`}
+          >
+            <FaHome />
+          </button>
           {TABS.map(({ id, Icon }) => (
             <button
               key={id}
@@ -145,48 +177,52 @@ export default function App() {
 
       {/* Centro */}
       <main className="relative z-10 overflow-y-auto custom-scrollbar px-8 py-8 flex flex-col gap-7 min-h-0">
-        {showCards ? (
-          <header className="relative rounded-xl bg-surface overflow-hidden px-8 py-7 min-h-40 flex flex-col justify-center shrink-0">
-            <div className="relative z-10 max-w-md">
-              <p className="text-gold font-semibold text-sm mb-1">Navidad en familia</p>
-              <h1 className="font-display font-bold text-4xl leading-tight">¡Hola, familia!</h1>
-              <p className="text-muted font-semibold mt-1">Elijan un juego, armen sus equipos y que gane el mejor.</p>
-            </div>
-            <Img3D name="tree" className="absolute right-60 -bottom-4 w-36 h-36" />
-            <Img3D name="santa" float className="absolute right-24 top-1/2 -translate-y-1/2 w-36 h-36" style={{ ["--r" as string]: "-6deg" }} />
-            <Img3D name="gift" className="absolute right-4 bottom-2 w-20 h-20 rotate-12" />
-            <Img3D name="star" className="absolute right-[13.5rem] top-3 w-10 h-10" />
-          </header>
+        {tab === null ? (
+          <>
+            <header className="relative rounded-xl bg-surface overflow-hidden px-8 py-7 min-h-40 flex flex-col justify-center shrink-0">
+              <div className="relative z-10 max-w-md">
+                <p className="text-gold font-semibold text-sm mb-1">Navidad en familia</p>
+                <h1 className="font-display font-bold text-4xl leading-tight">¡Hola, familia!</h1>
+                <p className="text-muted font-semibold mt-1">Elijan un juego, armen sus equipos y que gane el mejor.</p>
+              </div>
+              <Img3D name="tree" className="absolute right-60 -bottom-4 w-36 h-36" />
+              <Img3D name="santa" float className="absolute right-24 top-1/2 -translate-y-1/2 w-36 h-36" style={{ ["--r" as string]: "-6deg" }} />
+              <Img3D name="gift" className="absolute right-4 bottom-2 w-20 h-20 rotate-12" />
+              <Img3D name="star" className="absolute right-[13.5rem] top-3 w-10 h-10" />
+            </header>
+            <section className="flex flex-col gap-4">
+              <h2 className="font-display font-semibold text-xl">Juegos</h2>
+              <div className="grid grid-cols-3 gap-4 pt-3">
+                {TABS.map(({ id }) => <GameCard key={id} id={id} active={false} onClick={() => selectTab(id)} />)}
+              </div>
+            </section>
+          </>
         ) : (
-          <header className="flex items-center gap-3">
-            <Img3D name="tree" className="w-10 h-10" />
-            <h1 className="font-display font-bold text-2xl">{GAME_META[tab].name}</h1>
-          </header>
+          <>
+            <header className="flex items-center gap-3 shrink-0">
+              <button title="Volver al inicio" onClick={() => selectTab(null)}
+                className="w-10 h-10 rounded-md bg-surface flex items-center justify-center text-muted hover:text-on-surface hover:bg-surface-high transition-colors">
+                <FaArrowLeft />
+              </button>
+              <Img3D name={GAME_META[tab].img} className="w-10 h-10" />
+              <h1 className="font-display font-bold text-2xl">{GAME_META[tab].name}</h1>
+            </header>
+            <section className="rounded-xl bg-surface p-6 flex-1 flex flex-col min-h-[560px]">
+              {tab === "PREGUNTAS" && <PreguntasDashboard onStatus={onStatus} />}
+              {tab === "MIMICA" && <MimicaDashboard onStatus={onStatus} />}
+              {tab === "DIBUJO" && <DibujoDashboard onStatus={onStatus} />}
+              {tab === "PRECIO" && <PrecioDashboard onStatus={onStatus} />}
+              {tab === "SUBASTA" && <SubastaDashboard onStatus={onStatus} />}
+              {tab === "ENCUESTA" && <EncuestaDashboard onStatus={onStatus} />}
+              {tab === "RULETA" && <SlotMachine />}
+            </section>
+          </>
         )}
-
-        {showCards && (
-          <section className="flex flex-col gap-4">
-            <h2 className="font-display font-semibold text-xl">Juegos</h2>
-            <div className="grid grid-cols-3 gap-4 pt-3">
-              {TABS.map(({ id }) => <GameCard key={id} id={id} active={tab === id} onClick={() => selectTab(id)} />)}
-            </div>
-          </section>
-        )}
-
-        <section className="rounded-xl bg-surface p-6 flex-1 flex flex-col min-h-[560px]">
-          {tab === "PREGUNTAS" && <PreguntasDashboard onStatus={onStatus} />}
-          {tab === "MIMICA" && <MimicaDashboard onStatus={onStatus} />}
-          {tab === "DIBUJO" && <DibujoDashboard onStatus={onStatus} />}
-          {tab === "PRECIO" && <PrecioDashboard onStatus={onStatus} />}
-          {tab === "SUBASTA" && <SubastaDashboard onStatus={onStatus} />}
-          {tab === "ENCUESTA" && <EncuestaDashboard onStatus={onStatus} />}
-          {tab === "RULETA" && <SlotMachine />}
-        </section>
       </main>
 
       {/* Panel derecho */}
       <aside className="relative z-10 p-4 pl-0 min-h-0">
-        <DetailPanel tab={tab} status={status} />
+        {tab === null ? <HomePanel /> : <DetailPanel tab={tab} status={status} />}
       </aside>
 
       <audio id="ganador-audio" src="/assets/ganador.mp3" preload="auto" />
