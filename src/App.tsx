@@ -11,6 +11,7 @@ import EncuestaDashboard from "./components/encuesta/EncuestaDashboard";
 import { GAME_META, GameTab, Img3D, LogoMark } from "./components/GameArt";
 import { HostStatus, Ring } from "./teamgame/HostScreens";
 import { TEAM_COLORS } from "./teamgame/protocol";
+import { PrizeSetup, PrizeTable } from "./teamgame/PrizeBox";
 import "./App.css";
 
 const TABS: { id: GameTab; Icon: IconType }[] = [
@@ -62,6 +63,7 @@ function DetailPanel({ tab, status }: { tab: GameTab; status: HostStatus | null 
         <h3 className="font-display font-semibold text-lg">Acerca de</h3>
         <p className="text-muted text-sm leading-relaxed">{meta.about}</p>
       </div>
+      {tab !== "RULETA" && <PrizeTable />}
 
       {status && (
         <>
@@ -124,6 +126,7 @@ function HomePanel() {
           anota a sus integrantes y se lo van pasando cuando les toque.
         </p>
       </div>
+      <PrizeTable />
     </div>
   );
 }
@@ -196,6 +199,7 @@ export default function App() {
                 {TABS.map(({ id }) => <GameCard key={id} id={id} active={false} onClick={() => selectTab(id)} />)}
               </div>
             </section>
+            <PrizeSetup />
           </>
         ) : (
           <>

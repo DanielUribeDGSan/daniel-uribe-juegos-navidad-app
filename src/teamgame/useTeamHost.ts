@@ -5,6 +5,7 @@ import { ActionPayload, EV, GameKind, HelloPayload, JoinPayload, PublicState, ch
 import {
   GameConfig, HostState, applyAction, initialState, joinTeam, migrate, randomSessionId, tick, toPublic,
 } from './engine';
+import { clearDraws, drawPrize, prizePending, prizeView, subscribePrizes } from './prizes';
 
 /** Reglas de un juego para la pantalla principal (funciones puras). */
 export interface HostLogic<S extends PublicState> {
@@ -67,7 +68,7 @@ export function useHost<S extends PublicState>(logic: HostLogic<S>, extraEvents:
   onExtraRef.current = onExtra;
 
   const broadcast = useCallback((s: S) => {
-    channelRef.current?.send({ type: 'broadcast', event: EV.STATE, payload: logic.toPublic(s) });
+    channelRef.current?.send({ type: 'broadcast', event: EV.STATE, payload: { ...logic.toPublic(s), prize: prizeView(s) } });
   }, [logic]);
 
   const commit = useCallback((next: S) => {
@@ -104,6 +105,8 @@ export function useHost<S extends PublicState>(logic: HostLogic<S>, extraEvents:
     ch.on('broadcast', { event: EV.ACTION }, ({ payload }) => {
       const a = payload as ActionPayload;
       seen(a?.teamId);
+      // El sorteo del premio es igual en todos los juegos (no cambia el estado del juego)
+      if (a?.type === 'draw') { drawPrize(stateRef.current, a.teamId); return; }
       commit(logic.apply(stateRef.current, a));
     });
     extraEvents.forEach(ev => {
@@ -120,6 +123,12 @@ export function useHost<S extends PublicState>(logic: HostLogic<S>, extraEvents:
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [state.sessionId]);
 
+  // Cuando cambian los premios (alguien sorteó), avisar a los celulares
+  useEffect(() => subscribePrizes(() => broadcast(stateRef.current)), [broadcast]);
+
+  // Partida nueva: se olvidan los sorteos de la anterior (los paquetes entregados siguen entregados)
+  useEffect(() => { if (state.phase === 'lobby') clearDraws(logic.game); }, [logic, state.phase]);
+
   // Reloj: cuentas regresivas, estado de conexión y latido hacia los celulares
   useEffect(() => {
     const id = setInterval(() => {
@@ -128,7 +137,8 @@ export function useHost<S extends PublicState>(logic: HostLogic<S>, extraEvents:
       let next = cur;
       const teams = cur.teams.map(t => ({ ...t, connected: now - (lastSeen.current[t.id] || 0) < 8000 }));
       if (teams.some((t, i) => t.connected !== cur.teams[i].connected)) next = { ...next, teams };
-      next = logic.tick(next);
+      // Mientras un ganador no sortea su premio, la subasta no pasa sola al siguiente almacén
+      if (!(next.phase === 'feedback' && prizePending(next))) next = logic.tick(next);
       if (next !== cur) commit(next);
       else broadcast(cur);
     }, 1000);

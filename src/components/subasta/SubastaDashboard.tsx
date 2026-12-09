@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { FaArrowRight, FaGavel, FaWarehouse } from 'react-icons/fa';
 import IMAGES from '../../data/subasta_images.json';
+import { PrizeBox, usePrizeGate } from '../../teamgame/PrizeBox';
 import { useHost } from '../../teamgame/useTeamHost';
 import {
   FinishedScreen, Ring, StatusFn, Stepper, TeamBadge, TeamJoinPanel, useReportStatus,
@@ -90,6 +91,7 @@ const auctionCall = (n: number) => (n === 3 ? '¡A la una!' : n === 2 ? '¡A las
 export default function SubastaDashboard({ onStatus }: { onStatus?: StatusFn }) {
   const { state: s, update, newSession } = useHost(SUBASTA_LOGIC);
   useReportStatus(s, onStatus);
+  const prizeWait = usePrizeGate(s);
 
   if (s.phase === 'lobby') return <Lobby s={s} onNewSession={newSession} onStart={st => update(cur => startSubasta(cur, st))} />;
   if (s.phase === 'finished') return <FinishedScreen s={s} onAgain={() => update(backToLobbySubasta)} onNewSession={newSession} />;
@@ -182,9 +184,10 @@ export default function SubastaDashboard({ onStatus }: { onStatus?: StatusFn }) 
                   <p className="font-display font-semibold text-xl">Nadie pujó por este almacén.</p>
                 )}
               </div>
+              <div className="pop-in" style={{ animationDelay: '4.4s' }}><PrizeBox s={s} /></div>
               <div className="mt-auto flex flex-col gap-2">
-                <p className="text-xs text-muted font-semibold text-center">Sigue solo en {s.countdown} s</p>
-                <button onClick={() => update(nextUnit)} className="btn btn-primary">
+                <p className="text-xs text-muted font-semibold text-center">{prizeWait ? 'Esperando el sorteo del premio' : `Sigue solo en ${s.countdown} s`}</p>
+                <button onClick={() => update(nextUnit)} disabled={prizeWait} className="btn btn-primary disabled:opacity-40">
                   {s.round < s.totalRounds ? 'Siguiente almacén' : 'Ver quién ganó'} <FaArrowRight />
                 </button>
               </div>

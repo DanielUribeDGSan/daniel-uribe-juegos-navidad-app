@@ -11,6 +11,8 @@ import {
   GameKind, Phase, PublicState, RoundStat, TEAM_COLORS, TeamState, formatMoney, formatTime, isScored, memberCount, memberName, rankTeams,
   roundStat, scoreLabel, signedMoney, teamProfit, winnersOf,
 } from './protocol';
+import { compareRound, roundWinners } from './prizes';
+import { PrizeBox, usePrizeGate } from './PrizeBox';
 
 export const teamUrl = (s: PublicState, teamId: number) =>
   `${WEB_URL}/equipo?g=${s.game}&s=${s.sessionId}&t=${teamId}`;
@@ -58,26 +60,6 @@ export const roundLabel = (game: GameKind, r: RoundStat) => {
   }
 };
 
-/** ¿Este equipo jugó la ronda? (para no premiar un 0:00 de quien no ha jugado) */
-const playedRound = (game: GameKind, r: RoundStat) =>
-  game === 'mimica' || game === 'dibujo' ? r.time > 0 || r.correct > 0 : game === 'subasta' ? r.correct > 0 : true;
-
-/** Comparador de una ronda: negativo = `a` fue mejor. */
-const compareRound = (game: GameKind) => (a: RoundStat, b: RoundStat) => {
-  if (game === 'mimica' || game === 'dibujo') return a.time - b.time || b.correct - a.correct;
-  if (game === 'preguntas') return b.correct - a.correct || a.time - b.time;
-  return b.points - a.points;
-};
-
-/** Equipos que ganaron la ronda `round` (más de uno = empate). */
-export const roundWinners = (s: PublicState, round: number): number[] => {
-  const teams = s.teams.slice(0, s.numTeams).map(t => ({ id: t.id, r: roundStat(t, round) })).filter(x => playedRound(s.game, x.r));
-  if (!teams.length) return [];
-  const cmp = compareRound(s.game);
-  const best = [...teams].sort((a, b) => cmp(a.r, b.r))[0];
-  return teams.filter(x => cmp(x.r, best.r) === 0).map(x => x.id);
-};
-
 const roundHint = (game: GameKind) =>
   game === 'mimica' || game === 'dibujo' ? 'Gana la ronda quien tarde menos (los "pasar" suman 30 s).'
     : game === 'preguntas' ? 'Gana la ronda quien tenga más correctas; si empatan, quien contestó más rápido.'
@@ -102,7 +84,7 @@ export function RoundTable({ s, round }: { s: PublicState; round: number }) {
             <TeamBadge s={s} teamId={t.id} className="flex-1 min-w-0 truncate" />
             {(s.game === 'mimica' || s.game === 'dibujo') && <span className="text-xs text-muted font-semibold">{r.correct} adivinadas</span>}
             <span className="font-mono font-bold tabular-nums">{roundLabel(s.game, r)}</span>
-            {best && <span className="text-xs font-bold text-gold">{winners.length > 1 ? 'EMPATE' : s.game === 'subasta' ? 'LO COMPRÓ' : s.game === 'mimica' || s.game === 'dibujo' || s.game === 'preguntas' ? 'MÁS RÁPIDO' : 'GANÓ'}</span>}
+            {best && <span className="text-xs font-bold text-gold">{winners.length > 1 ? 'EMPATE' : s.game === 'mimica' || s.game === 'dibujo' || s.game === 'preguntas' ? 'MÁS RÁPIDO' : 'GANÓ'}</span>}
           </div>
         );
       })}
@@ -435,14 +417,16 @@ export function ScoreTable({ s }: { s: PublicState }) {
 }
 
 export function RoundEndScreen({ s, onNext }: { s: PublicState; onNext: () => void }) {
+  const pending = usePrizeGate(s);
   return (
     <div className="flex-1 flex flex-col items-center justify-center gap-6 max-w-2xl w-full mx-auto">
       <Img3D name="star" float className="w-24 h-24" />
       <h2 className="font-display font-bold text-4xl">Fin de la ronda {s.round}</h2>
       <RoundTable s={s} round={s.round} />
+      <PrizeBox s={s} />
       <p className="text-sm text-muted font-semibold self-start">Así va la partida:</p>
       <ScoreTable s={s} />
-      <button onClick={onNext} className="btn btn-primary text-lg !px-10 !py-4">Ronda {s.round + 1}{s.roundCategories[s.round] ? `: ${s.roundCategories[s.round]}` : ''} <FaArrowRight /></button>
+      <button onClick={onNext} disabled={pending} className="btn btn-primary text-lg !px-10 !py-4 disabled:opacity-40">Ronda {s.round + 1}{s.roundCategories[s.round] ? `: ${s.roundCategories[s.round]}` : ''} <FaArrowRight /></button>
     </div>
   );
 }
@@ -465,6 +449,7 @@ export function FinishedScreen({ s, onAgain, onNewSession }: { s: PublicState; o
       <h2 className="font-display font-bold text-5xl text-center">
         {tie ? `¡Empate entre ${winners.map(w => w.name).join(' y ')}!` : `¡Ganó ${winners[0]?.name}!`}
       </h2>
+      <PrizeBox s={s} />
       <ScoreTable s={s} />
       {s.totalRounds > 1 && <RoundsGrid s={s} />}
       <div className="flex gap-3 z-10">
