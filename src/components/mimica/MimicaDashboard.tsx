@@ -3,7 +3,7 @@ import { MIMICA_CATEGORIES } from '../../data/mimica_words';
 import { GameConfig, backToLobby, nextRound, resolveItem, skipWait, startGame } from '../../teamgame/engine';
 import { useTeamHost } from '../../teamgame/useTeamHost';
 import {
-  FinishedScreen, PrepScreen, Ring, RoundEndScreen, StatusFn, SwitchScreen, TeamBadge, TeamLobby, TurnHeader, TurnProgress, useReportStatus,
+  FinishedScreen, PrepScreen, Ring, RoundEndScreen, StatusFn, SwitchScreen, TeamBadge, TeamLobby, TurnHeader, TurnProgress, useReportStatus, LiveRound,
 } from '../../teamgame/HostScreens';
 import { PublicState, formatTime } from '../../teamgame/protocol';
 import { MimicaArt } from '../GameArt';
@@ -11,7 +11,7 @@ import { MimicaArt } from '../GameArt';
 const CATEGORIES = Object.keys(MIMICA_CATEGORIES);
 const ALL: { cat: string; word: string }[] = CATEGORIES.flatMap(cat => MIMICA_CATEGORIES[cat].map(word => ({ cat, word })));
 
-const CFG: GameConfig = {
+export const CFG: GameConfig = {
   game: 'mimica',
   prepTime: 10,
   itemTime: 60,
@@ -82,6 +82,7 @@ export default function MimicaDashboard({ onStatus }: { onStatus?: StatusFn }) {
     <div className="flex-1 flex flex-col gap-5 min-h-0">
       <TurnHeader s={s} onExit={() => update(backToLobby)} right={<TurnClock s={s} />} />
       <TurnProgress s={s} />
+      <LiveRound s={s} />
       <div className="flex-1 tile bg-cat-purple flex items-center gap-10 p-10 text-white min-h-0">
         <div className="flex-1 flex flex-col gap-4">
           <h2 className="font-display font-bold text-6xl">¡A actuar!</h2>

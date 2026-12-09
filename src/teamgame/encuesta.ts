@@ -12,7 +12,7 @@
 // La partida tiene `totalRounds` rondas de `boardsPerRound` tableros. La ronda 2 vale doble (la 3, triple).
 import { BOARDS, BoardDef } from '../data/encuesta_boards';
 import {
-  ActionPayload, FeudAnswerView, FeudLast, FeudStage, FeudVerdict, FeudView, MAX_TEAMS, PublicState, memberName,
+  ActionPayload, addRound, FeudAnswerView, FeudLast, FeudStage, FeudVerdict, FeudView, MAX_TEAMS, PublicState, memberName,
 } from './protocol';
 import { emptyTeam, mapTeam, migrateTeams, shuffle } from './engine';
 import type { HostLogic } from './useTeamHost';
@@ -140,7 +140,7 @@ export const startEncuesta = (s: EncuestaState, st: EncuestaSettings): EncuestaS
     itemsPerTurn: st.boardsPerRound,
     answerTime: st.answerTime,
     boards,
-    teams: s.teams.map(t => ({ ...t, score: 0, timeSec: 0, correct: 0, nextMember: 0, cash: 0 })),
+    teams: s.teams.map(t => ({ ...t, score: 0, timeSec: 0, correct: 0, nextMember: 0, cash: 0, rounds: [] })),
   };
   return openBoard(n, 0);
 };
@@ -190,7 +190,7 @@ const award = (s: EncuestaState, team: number): EncuestaState => {
   const f = s.feud!;
   const won = f.pot * f.multiplier;
   const board = currentBoard(s)!;
-  const n = team ? mapTeam(s, team, t => ({ ...t, score: t.score + won })) : s;
+  const n = team ? mapTeam(s, team, t => addRound({ ...t, score: t.score + won }, s.round, { points: won })) : s;
   return withFeud({ ...n, phase: 'feedback', activeTeam: 0, countdown: ENCUESTA.revealTime }, {
     stage: 'reveal',
     winner: team,
@@ -236,7 +236,7 @@ export const resolveAnswer = (
     const [text, points] = board.a[idx];
     const answers = f.answers.map((a, i) => (i === idx ? { text, points, team } : a));
     n = withFeud(n, { answers, pot: f.pot + points });
-    n = mapTeam(n, team, t => ({ ...t, correct: t.correct + 1 }));
+    n = mapTeam(n, team, t => addRound({ ...t, correct: t.correct + 1 }, s.round, { correct: 1 }));
   }
   const allRevealed = n.feud!.answers.every(a => a.text !== null);
 
@@ -302,7 +302,7 @@ export const backToLobbyEncuesta = (s: EncuestaState): EncuestaState =>
     category: null,
     boards: [],
     boardIdx: 0,
-    teams: s.teams.map(t => ({ ...t, score: 0, correct: 0, nextMember: 0 })),
+    teams: s.teams.map(t => ({ ...t, score: 0, correct: 0, nextMember: 0, rounds: [] })),
   });
 
 /* ---------- Atajos del conductor (por si la IA se equivoca o un celular falla) ---------- */

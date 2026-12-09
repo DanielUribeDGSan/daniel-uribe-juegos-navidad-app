@@ -3,7 +3,7 @@ import { DIBUJO_CATEGORIES } from '../../data/dibujo_words';
 import { GameConfig, backToLobby, nextRound, resolveItem, skipWait, startGame } from '../../teamgame/engine';
 import { useTeamHost } from '../../teamgame/useTeamHost';
 import {
-  FinishedScreen, PrepScreen, Ring, RoundEndScreen, StatusFn, SwitchScreen, TeamLobby, TurnHeader, TurnProgress, useReportStatus,
+  FinishedScreen, PrepScreen, Ring, RoundEndScreen, StatusFn, SwitchScreen, TeamLobby, TurnHeader, TurnProgress, useReportStatus, LiveRound,
 } from '../../teamgame/HostScreens';
 import { EV } from '../../teamgame/protocol';
 import { HostWordButtons, LastWord, TurnClock } from '../mimica/MimicaDashboard';
@@ -11,7 +11,7 @@ import { HostWordButtons, LastWord, TurnClock } from '../mimica/MimicaDashboard'
 const CATEGORIES = Object.keys(DIBUJO_CATEGORIES);
 const ALL: { cat: string; word: string }[] = CATEGORIES.flatMap(cat => DIBUJO_CATEGORIES[cat].map(word => ({ cat, word })));
 
-const CFG: GameConfig = {
+export const CFG: GameConfig = {
   game: 'dibujo',
   prepTime: 10,
   itemTime: 75,
@@ -129,6 +129,7 @@ export default function DibujoDashboard({ onStatus }: { onStatus?: StatusFn }) {
       <div className={`flex-1 flex-col gap-5 min-h-0 ${playing ? 'flex' : 'hidden'}`}>
         <TurnHeader s={s} onExit={() => update(backToLobby)} right={<TurnClock s={s} />} />
         <TurnProgress s={s} />
+      <LiveRound s={s} />
         <div className="flex-1 flex gap-6 min-h-[420px]">
           {/* Mismo formato 3:4 que el lienzo del celular para que el dibujo no se deforme */}
           <div className="flex-1 flex items-center justify-center min-h-0">

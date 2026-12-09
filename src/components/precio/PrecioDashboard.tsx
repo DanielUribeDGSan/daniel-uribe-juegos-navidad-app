@@ -22,7 +22,7 @@ const ALL = CATEGORIES.flatMap(cat => TABLE[cat].map(([name, unit, price]) => ({
   cat, name, unit, price, photo: PHOTOS[slugify(name)] as string | undefined,
 })));
 
-const CFG: GameConfig = {
+export const CFG: GameConfig = {
   game: 'precio',
   prepTime: 10,
   itemTime: 30,

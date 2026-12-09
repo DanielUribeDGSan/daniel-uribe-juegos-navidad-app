@@ -7,7 +7,7 @@
 //             y luego hay `switchTime` segundos para pasarle el celular al siguiente.
 import {
   ActionPayload, GameKind, JoinPayload, MAX_TEAMS, PublicState, ResultKind, ResultView, TeamState,
-  memberCount, pricePoints, validatorFor,
+  addRound, memberCount, pricePoints, validatorFor,
 } from './protocol';
 
 /** Estado completo del host: lo público + datos que no se mandan a los celulares. */
@@ -70,7 +70,7 @@ export const defaultRoundCategories = (cfg: GameConfig, rounds: number) =>
 
 export const emptyTeam = (id: number): TeamState => ({
   id, name: `Equipo ${id}`, members: [], joined: false, connected: false,
-  nextMember: 0, score: 0, timeSec: 0, correct: 0, cash: 0,
+  nextMember: 0, score: 0, timeSec: 0, correct: 0, cash: 0, rounds: [],
 });
 
 const NO_ITEM: ItemView = { question: null, word: null, price: null, answerIdx: null, priceAnswer: null };
@@ -200,11 +200,13 @@ export const resolveItem = (
   let correct = false;
   let points = 0;
   let penalty = 0;
+  let answerTime = 0; // preguntas: segundos que tardaron en contestar
   let reveal = s.word ?? '';
 
   if (cfg.game === 'preguntas') {
     correct = kind === 'answer' && chosen !== null && chosen === s.answerIdx;
     points = correct ? 1000 + s.countdown * 10 : 0;
+    answerTime = kind === 'answer' ? cfg.itemTime - s.countdown : cfg.itemTime;
     reveal = s.question && s.answerIdx !== null ? s.question.options[s.answerIdx] : '';
   } else if (cfg.game === 'precio') {
     const actual = s.priceAnswer ?? 0;
@@ -226,12 +228,12 @@ export const resolveItem = (
     actual: cfg.game === 'precio' ? s.priceAnswer : null,
   };
 
-  let n = mapTeam(s, s.activeTeam, t => ({
+  let n = mapTeam(s, s.activeTeam, t => addRound({
     ...t,
     score: t.score + points,
-    timeSec: t.timeSec + penalty,
+    timeSec: t.timeSec + penalty + answerTime,
     correct: t.correct + (correct ? 1 : 0),
-  }));
+  }, s.round, { time: penalty + answerTime, correct: correct ? 1 : 0, points }));
   n = {
     ...n,
     result,
@@ -258,7 +260,7 @@ export const startGame = (cfg: GameConfig, s: HostState, settings: GameSettings)
     itemCounter: 0,
     used: [],
     result: null,
-    teams: s.teams.map(t => ({ ...t, score: 0, timeSec: 0, correct: 0, nextMember: 0 })),
+    teams: s.teams.map(t => ({ ...t, score: 0, timeSec: 0, correct: 0, nextMember: 0, rounds: [] })),
   };
   n = setupRound(cfg, n, 1);
   return goPrep(cfg, n, 1);
@@ -284,7 +286,7 @@ export const backToLobby = (s: HostState): HostState =>
     ...NO_ITEM,
     result: null,
     category: null,
-    teams: s.teams.map(t => ({ ...t, score: 0, timeSec: 0, correct: 0, nextMember: 0 })),
+    teams: s.teams.map(t => ({ ...t, score: 0, timeSec: 0, correct: 0, nextMember: 0, rounds: [] })),
   });
 
 /** "Empezar ya" / "ya tengo el celular": salta la cuenta regresiva. */
@@ -305,7 +307,7 @@ export const tick = (cfg: GameConfig, s: HostState): HostState => {
     case 'turn': {
       let n: HostState = { ...s, countdown: s.countdown - 1 };
       if (cfg.timed) {
-        n = mapTeam({ ...n, turnElapsed: n.turnElapsed + 1 }, n.activeTeam, t => ({ ...t, timeSec: t.timeSec + 1 }));
+        n = mapTeam({ ...n, turnElapsed: n.turnElapsed + 1 }, n.activeTeam, t => addRound({ ...t, timeSec: t.timeSec + 1 }, n.round, { time: 1 }));
       }
       return n.countdown <= 0 ? resolveItem(cfg, n, 'timeout') : n;
     }

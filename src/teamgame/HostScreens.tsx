@@ -7,7 +7,10 @@ import {
 import { WEB_URL } from '../supabase';
 import { Img3D } from '../components/GameArt';
 import { GameConfig, GameSettings, HostState, defaultRoundCategories } from './engine';
-import { Phase, PublicState, TEAM_COLORS, TeamState, formatMoney, isScored, memberCount, memberName, rankTeams, scoreLabel } from './protocol';
+import {
+  GameKind, Phase, PublicState, RoundStat, TEAM_COLORS, TeamState, formatMoney, formatTime, isScored, memberCount, memberName, rankTeams,
+  roundStat, scoreLabel, signedMoney, teamProfit, winnersOf,
+} from './protocol';
 
 export const teamUrl = (s: PublicState, teamId: number) =>
   `${WEB_URL}/equipo?g=${s.game}&s=${s.sessionId}&t=${teamId}`;
@@ -30,8 +33,136 @@ export interface HostStatus {
 }
 export type StatusFn = (s: HostStatus) => void;
 
-export const scoreDetail = (s: PublicState, t: TeamState) =>
-  s.game === 'subasta' ? `Efectivo ${formatMoney(t.cash)} · Mercancía ${formatMoney(t.score)}` : `${t.correct} aciertos`;
+export const scoreDetail = (s: PublicState, t: TeamState) => {
+  switch (s.game) {
+    case 'subasta': return `Ganancia ${signedMoney(teamProfit(t))} · Efectivo ${formatMoney(t.cash)} · Mercancía ${formatMoney(t.score)}`;
+    case 'mimica': case 'dibujo': return `${t.correct} adivinadas · ${formatTime(t.timeSec)}`;
+    case 'preguntas': return `${t.correct} correctas · contestaron en ${t.timeSec} s`;
+    case 'precio': return 'Suma de qué tan cerca quedaron';
+    case 'encuesta': return `${t.correct} respuestas destapadas`;
+    default: return `${t.correct} aciertos`;
+  }
+};
+
+/* ---------- Marcador por ronda ---------- */
+
+const ROUND_WORD: Partial<Record<GameKind, string>> = { subasta: 'Almacén' };
+
+/** Texto del marcador de una ronda. */
+export const roundLabel = (game: GameKind, r: RoundStat) => {
+  switch (game) {
+    case 'mimica': case 'dibujo': return formatTime(r.time);
+    case 'preguntas': return `${r.correct} ✓ · ${r.time} s`;
+    case 'subasta': return signedMoney(r.points);
+    default: return `${r.points} pts`;
+  }
+};
+
+/** ¿Este equipo jugó la ronda? (para no premiar un 0:00 de quien no ha jugado) */
+const playedRound = (game: GameKind, r: RoundStat) =>
+  game === 'mimica' || game === 'dibujo' ? r.time > 0 || r.correct > 0 : game === 'subasta' ? r.correct > 0 : true;
+
+/** Comparador de una ronda: negativo = `a` fue mejor. */
+const compareRound = (game: GameKind) => (a: RoundStat, b: RoundStat) => {
+  if (game === 'mimica' || game === 'dibujo') return a.time - b.time || b.correct - a.correct;
+  if (game === 'preguntas') return b.correct - a.correct || a.time - b.time;
+  return b.points - a.points;
+};
+
+/** Equipos que ganaron la ronda `round` (más de uno = empate). */
+export const roundWinners = (s: PublicState, round: number): number[] => {
+  const teams = s.teams.slice(0, s.numTeams).map(t => ({ id: t.id, r: roundStat(t, round) })).filter(x => playedRound(s.game, x.r));
+  if (!teams.length) return [];
+  const cmp = compareRound(s.game);
+  const best = [...teams].sort((a, b) => cmp(a.r, b.r))[0];
+  return teams.filter(x => cmp(x.r, best.r) === 0).map(x => x.id);
+};
+
+const roundHint = (game: GameKind) =>
+  game === 'mimica' || game === 'dibujo' ? 'Gana la ronda quien tarde menos (los "pasar" suman 30 s).'
+    : game === 'preguntas' ? 'Gana la ronda quien tenga más correctas; si empatan, quien contestó más rápido.'
+    : game === 'precio' ? 'Más puntos = quedaron más cerca del precio.'
+    : game === 'subasta' ? 'Ganancia = lo que valía el almacén menos lo que pagaron.'
+    : '';
+
+/** Tabla de una ronda: cómo le fue a cada equipo y quién la ganó. */
+export function RoundTable({ s, round }: { s: PublicState; round: number }) {
+  const winners = roundWinners(s, round);
+  const teams = s.teams.slice(0, s.numTeams);
+  const cmp = compareRound(s.game);
+  const sorted = [...teams].sort((a, b) => cmp(roundStat(a, round), roundStat(b, round)));
+  return (
+    <div className="w-full bg-surface-high/60 rounded-lg p-4 flex flex-col gap-2">
+      <p className="text-sm font-semibold text-gold">{ROUND_WORD[s.game] ?? 'Ronda'} {round}{s.roundCategories[round - 1] ? ` · ${s.roundCategories[round - 1]}` : ''}</p>
+      {sorted.map(t => {
+        const r = roundStat(t, round);
+        const best = winners.includes(t.id);
+        return (
+          <div key={t.id} className={`flex items-center gap-3 rounded-md px-3 py-2 ${best ? 'bg-gold/15 ring-1 ring-gold' : ''}`}>
+            <TeamBadge s={s} teamId={t.id} className="flex-1 min-w-0 truncate" />
+            {(s.game === 'mimica' || s.game === 'dibujo') && <span className="text-xs text-muted font-semibold">{r.correct} adivinadas</span>}
+            <span className="font-mono font-bold tabular-nums">{roundLabel(s.game, r)}</span>
+            {best && <span className="text-xs font-bold text-gold">{winners.length > 1 ? 'EMPATE' : s.game === 'subasta' ? 'LO COMPRÓ' : s.game === 'mimica' || s.game === 'dibujo' || s.game === 'preguntas' ? 'MÁS RÁPIDO' : 'GANÓ'}</span>}
+          </div>
+        );
+      })}
+      {roundHint(s.game) && <p className="text-xs text-muted font-semibold">{roundHint(s.game)}</p>}
+    </div>
+  );
+}
+
+/** Todas las rondas en una cuadrícula (pantalla final). */
+export function RoundsGrid({ s }: { s: PublicState }) {
+  const teams = s.teams.slice(0, s.numTeams);
+  const rounds = Array.from({ length: s.totalRounds }, (_, i) => i + 1);
+  return (
+    <div className="w-full overflow-x-auto custom-scrollbar">
+      <table className="w-full text-sm">
+        <thead>
+          <tr className="text-muted">
+            <th className="text-left font-semibold py-1.5 pr-3">Equipo</th>
+            {rounds.map(r => <th key={r} className="font-semibold py-1.5 px-2">{ROUND_WORD[s.game] ? `A${r}` : `R${r}`}</th>)}
+            <th className="font-semibold py-1.5 pl-2 text-right">Total</th>
+          </tr>
+        </thead>
+        <tbody>
+          {teams.map(t => (
+            <tr key={t.id} className="border-t border-white/10">
+              <td className="py-2 pr-3"><TeamBadge s={s} teamId={t.id} /></td>
+              {rounds.map(r => {
+                const best = roundWinners(s, r).includes(t.id);
+                return <td key={r} className={`py-2 px-2 text-center font-mono tabular-nums ${best ? 'text-gold font-bold' : 'text-muted'}`}>{roundLabel(s.game, roundStat(t, r))}</td>;
+              })}
+              <td className="py-2 pl-2 text-right font-mono font-bold tabular-nums">{scoreLabel(s.game, t)}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      <p className="text-xs text-muted font-semibold mt-1">En dorado: {s.game === 'subasta' ? 'quién compró cada almacén' : 'quién ganó cada ronda'}.</p>
+    </div>
+  );
+}
+
+/** Marcador de la ronda en vivo durante el turno (mímica, dibujo y preguntas). */
+export function LiveRound({ s }: { s: PublicState }) {
+  const teams = s.teams.slice(0, s.numTeams);
+  return (
+    <div className="flex flex-wrap items-center gap-2">
+      <span className="text-xs text-muted font-semibold">Ronda {s.round}:</span>
+      {teams.map(t => {
+        const r = roundStat(t, s.round);
+        const active = t.id === s.activeTeam;
+        return (
+          <span key={t.id} className={`flex items-center gap-2 rounded-full px-3 py-1 text-sm ${active ? 'bg-surface-highest ring-2 ring-gold' : 'bg-surface-high'}`}>
+            <span className={`w-2.5 h-2.5 rounded-full ${TEAM_COLORS[t.id].bg}`} />
+            <span className="font-semibold truncate max-w-28">{t.name}</span>
+            <span className="font-mono font-bold tabular-nums">{s.game === 'preguntas' ? `${r.correct} ✓ · ${r.time}s` : formatTime(r.time)}</span>
+          </span>
+        );
+      })}
+    </div>
+  );
+}
 
 export const toStatus = (s: PublicState): HostStatus => {
   const teams = s.teams.slice(0, s.numTeams);
@@ -269,16 +400,26 @@ export function SwitchScreen({ s, switchTime, onSkip }: { s: PublicState; switch
 
 /* ---------- RANKING ---------- */
 
+const WIN_RULE: Record<GameKind, string> = {
+  mimica: 'Gana el equipo que tarde menos en total (cada "pasar" o tiempo agotado suma 30 s).',
+  dibujo: 'Gana el equipo que tarde menos en total (cada "pasar" o tiempo agotado suma 30 s).',
+  preguntas: 'Cada correcta vale 1000 puntos + un bono por contestar rápido. Gana quien sume más.',
+  precio: 'Cada producto da hasta 1000 puntos según qué tan cerca quedaron. Gana quien sume más.',
+  subasta: 'Gana el equipo con más ganancia: lo que valían sus almacenes menos lo que pagaron.',
+  encuesta: 'Gana el equipo con más puntos.',
+};
+
 export function ScoreTable({ s }: { s: PublicState }) {
   const ranked = rankTeams(s);
+  const top = new Set(winnersOf(s).map(t => t.id));
   return (
     <div className="flex flex-col gap-2 w-full">
       {ranked.map((t, i) => {
         const c = TEAM_COLORS[t.id];
         return (
-          <div key={t.id} className={`flex items-center gap-4 p-3 rounded-lg ${i === 0 ? 'bg-surface-high ring-2 ring-accent' : 'bg-surface-high/60'}`}>
+          <div key={t.id} className={`flex items-center gap-4 p-3 rounded-lg ${top.has(t.id) ? 'bg-surface-high ring-2 ring-accent' : 'bg-surface-high/60'}`}>
             <span className={`w-12 h-12 rounded-md ${c.bg} flex items-center justify-center font-display font-bold text-xl text-white shrink-0`}>
-              {i === 0 ? <FaTrophy /> : i + 1}
+              {top.has(t.id) ? <FaTrophy /> : i + 1}
             </span>
             <div className="flex-1 min-w-0">
               <p className="font-display font-semibold text-lg truncate">{t.name}</p>
@@ -288,7 +429,7 @@ export function ScoreTable({ s }: { s: PublicState }) {
           </div>
         );
       })}
-      {!isScored(s.game) && <p className="text-xs text-muted font-semibold mt-1">Gana el equipo con menos tiempo.</p>}
+      <p className="text-xs text-muted font-semibold mt-1">{WIN_RULE[s.game]}</p>
     </div>
   );
 }
@@ -298,6 +439,8 @@ export function RoundEndScreen({ s, onNext }: { s: PublicState; onNext: () => vo
     <div className="flex-1 flex flex-col items-center justify-center gap-6 max-w-2xl w-full mx-auto">
       <Img3D name="star" float className="w-24 h-24" />
       <h2 className="font-display font-bold text-4xl">Fin de la ronda {s.round}</h2>
+      <RoundTable s={s} round={s.round} />
+      <p className="text-sm text-muted font-semibold self-start">Así va la partida:</p>
       <ScoreTable s={s} />
       <button onClick={onNext} className="btn btn-primary text-lg !px-10 !py-4">Ronda {s.round + 1}{s.roundCategories[s.round] ? `: ${s.roundCategories[s.round]}` : ''} <FaArrowRight /></button>
     </div>
@@ -305,7 +448,8 @@ export function RoundEndScreen({ s, onNext }: { s: PublicState; onNext: () => vo
 }
 
 export function FinishedScreen({ s, onAgain, onNewSession }: { s: PublicState; onAgain: () => void; onNewSession: () => void }) {
-  const winner = rankTeams(s)[0];
+  const winners = winnersOf(s);
+  const tie = winners.length > 1;
   useEffect(() => {
     const audio = document.getElementById('ganador-audio') as HTMLAudioElement | null;
     if (audio) { audio.currentTime = 0; audio.play().catch(() => {}); }
@@ -318,8 +462,11 @@ export function FinishedScreen({ s, onAgain, onNewSession }: { s: PublicState; o
         <Img3D name="popper" className="absolute -left-16 bottom-0 w-16 h-16 -rotate-12" />
         <Img3D name="sparkles" className="absolute -right-14 top-0 w-14 h-14" />
       </div>
-      <h2 className="font-display font-bold text-5xl text-center">¡Ganó {winner?.name}!</h2>
+      <h2 className="font-display font-bold text-5xl text-center">
+        {tie ? `¡Empate entre ${winners.map(w => w.name).join(' y ')}!` : `¡Ganó ${winners[0]?.name}!`}
+      </h2>
       <ScoreTable s={s} />
+      {s.totalRounds > 1 && <RoundsGrid s={s} />}
       <div className="flex gap-3 z-10">
         <button onClick={onNewSession} className="btn btn-ghost"><FaQrcode /> Nuevos QR</button>
         <button onClick={onAgain} className="btn btn-primary"><FaRedo /> Jugar otra vez</button>

@@ -6,7 +6,7 @@
 // paga su puja (ese dinero ya no lo puede usar) y se revela todo lo que había adentro.
 // Gana el equipo con más dinero al final: lo que le sobró + el valor de lo que ganó.
 import DATA from '../data/subasta_units.json';
-import { ActionPayload, AuctionItemView, MAX_TEAMS, PublicState } from './protocol';
+import { ActionPayload, AuctionItemView, MAX_TEAMS, PublicState, addRound } from './protocol';
 import { emptyTeam, mapTeam, migrateTeams, shuffle } from './engine';
 import type { HostLogic } from './useTeamHost';
 
@@ -106,7 +106,7 @@ export const startSubasta = (s: SubastaState, st: SubastaSettings): SubastaState
     totalRounds: rounds,
     budget: st.budget,
     order: shuffle(UNITS.map((_, i) => i)).slice(0, rounds),
-    teams: s.teams.map(t => ({ ...t, score: 0, timeSec: 0, correct: 0, nextMember: 0, cash: st.budget })),
+    teams: s.teams.map(t => ({ ...t, score: 0, timeSec: 0, correct: 0, nextMember: 0, cash: st.budget, rounds: [] })),
   };
   return openUnit(n, 1);
 };
@@ -124,7 +124,7 @@ export const sell = (s: SubastaState): SubastaState => {
   const a = s.auction;
   let n: SubastaState = s;
   if (a.highTeam) {
-    n = mapTeam(n, a.highTeam, t => ({ ...t, cash: t.cash - a.highBid, score: t.score + total, correct: t.correct + 1 }));
+    n = mapTeam(n, a.highTeam, t => addRound({ ...t, cash: t.cash - a.highBid, score: t.score + total, correct: t.correct + 1 }, s.round, { points: total - a.highBid, correct: 1 }));
   }
   const winner = n.teams.find(t => t.id === a.highTeam);
   return bump({
@@ -183,7 +183,7 @@ export const backToLobbySubasta = (s: SubastaState): SubastaState =>
     auction: null,
     result: null,
     category: null,
-    teams: s.teams.map(t => ({ ...t, score: 0, correct: 0, cash: 0 })),
+    teams: s.teams.map(t => ({ ...t, score: 0, correct: 0, cash: 0, rounds: [] })),
   });
 
 const tickSubasta = (s: SubastaState): SubastaState => {

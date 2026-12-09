@@ -4,7 +4,7 @@ import { PREGUNTAS_CATEGORIES, Question } from '../../data/questions';
 import { GameConfig, backToLobby, nextRound, resolveItem, shuffle, skipWait, startGame } from '../../teamgame/engine';
 import { useTeamHost } from '../../teamgame/useTeamHost';
 import {
-  FinishedScreen, PrepScreen, Ring, RoundEndScreen, StatusFn, SwitchScreen, TeamLobby, TurnHeader, TurnProgress, useReportStatus,
+  FinishedScreen, PrepScreen, Ring, RoundEndScreen, StatusFn, SwitchScreen, TeamLobby, TurnHeader, TurnProgress, useReportStatus, LiveRound,
 } from '../../teamgame/HostScreens';
 
 const CATEGORIES = Object.keys(PREGUNTAS_CATEGORIES);
@@ -12,7 +12,7 @@ const ALL: { cat: string; q: Question }[] = CATEGORIES.flatMap(cat => PREGUNTAS_
 
 export const stripLetter = (opt: string) => opt.replace(/^[A-D]\)\s*/, '');
 
-const CFG: GameConfig = {
+export const CFG: GameConfig = {
   game: 'preguntas',
   prepTime: 10,
   itemTime: 30,
@@ -79,6 +79,7 @@ export default function PreguntasDashboard({ onStatus }: { onStatus?: StatusFn }
         )}
       />
       <TurnProgress s={s} />
+      <LiveRound s={s} />
 
       <div className="flex-1 flex items-center gap-8 bg-surface-high rounded-xl p-8 min-h-0">
         <div className="flex-1 flex flex-col gap-4">
